@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "flutter_application" "\0"
+            VALUE "CompanyName", "Sudatel Telecom Group" "\0"
+            VALUE "FileDescription", "Sudatel Generator & Workshop Management System" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "flutter_application" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "flutter_application.exe" "\0"
-            VALUE "ProductName", "flutter_application" "\0"
+            VALUE "InternalName", "SudatelWorkshopManager" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Sudatel Telecom Group. All rights reserved." "\0"
+            VALUE "OriginalFilename", "SudatelWorkshopManager.exe" "\0"
+            VALUE "ProductName", "Sudatel Generator & Workshop Management System" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

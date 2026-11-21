@@ -1,403 +1,376 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'supabase_sync_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/update_dialog.dart';
 
-/// الرابط المباشر لملف بيانات التحديث
-const String kUpdateJsonUrl =
-    'https://raw.githubusercontent.com/i0127848683-hue/id_sudani/refs/heads/main/update.json';
+/// نموذج بيانات معلومات التحديث من GitHub Releases
+class AppUpdateInfo {
+  final String tagName;
+  final String version;
+  final String title;
+  final String releaseNotes;
+  final String htmlUrl;
+  final String apkUrl;
+  final String? assetName;
+  final int? fileSizeBytes;
+  final DateTime? publishedAt;
+  final String currentVersion;
+  final bool hasUpdate;
 
-/// جلب بيانات التحديث من الرابط المباشر (GitHub Raw) مع الرجوع الاحتياطي لـ Supabase
-Future<Map<String, dynamic>?> fetchUpdateData() async {
-  try {
-    final uri = Uri.parse(kUpdateJsonUrl);
+  AppUpdateInfo({
+    required this.tagName,
+    required this.version,
+    required this.title,
+    required this.releaseNotes,
+    required this.htmlUrl,
+    required this.apkUrl,
+    this.assetName,
+    this.fileSizeBytes,
+    this.publishedAt,
+    required this.currentVersion,
+    required this.hasUpdate,
+  });
+
+  /// تنسيق حجم الملف للعرض باللغة العربية (ميجابايت / كيلوبايت)
+  String get formattedFileSize {
+    if (fileSizeBytes == null || fileSizeBytes! <= 0) return '';
+    final mb = fileSizeBytes! / (1024 * 1024);
+    if (mb >= 1.0) {
+      return '${mb.toStringAsFixed(1)} ميجابايت';
+    }
+    final kb = fileSizeBytes! / 1024;
+    return '${kb.toStringAsFixed(0)} كيلوبايت';
+  }
+}
+
+/// خدمة متكاملة لإدارة وفحص تحديثات تطبيق دوامي من مستودع GitHub
+class UpdateService {
+  // معلومات مستودع GitHub الرسمي
+  static const String githubOwner = 'IbrIx-ibra7im';
+  static const String githubRepo = 'dawami-sd';
+  static const String githubApiUrl =
+      'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
+
+  // مفاتيح التخزين المحلي
+  static const String _settingsBoxName = 'app_settings_box';
+  static const String _autoCheckPrefKey = 'app_auto_check_updates_v1';
+
+  // منبه حالة التحقق التلقائي عند فتح التطبيق
+  static final ValueNotifier<bool> autoCheckEnabledNotifier =
+      ValueNotifier<bool>(true);
+
+  /// تهيئة إعدادات التحديثات من SharedPreferences و Hive
+  static Future<void> initialize() async {
+    try {
+      Box? box;
+      if (Hive.isBoxOpen(_settingsBoxName)) {
+        box = Hive.box(_settingsBoxName);
+      } else {
+        box = await Hive.openBox(_settingsBoxName);
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+
+      bool autoCheck = true;
+      if (box.containsKey(_autoCheckPrefKey)) {
+        autoCheck = box.get(_autoCheckPrefKey, defaultValue: true) as bool;
+      } else if (prefs.containsKey(_autoCheckPrefKey)) {
+        autoCheck = prefs.getBool(_autoCheckPrefKey) ?? true;
+      }
+
+      autoCheckEnabledNotifier.value = autoCheck;
+    } catch (e) {
+      debugPrint('خطأ في تهيئة إعدادات التحديثات: $e');
+    }
+  }
+
+  /// تبديل أو حفظ تفعيل ميزة التحقق التلقائي عند الإقلاع
+  static Future<void> setAutoCheckEnabled(bool enabled) async {
+    autoCheckEnabledNotifier.value = enabled;
+    try {
+      if (Hive.isBoxOpen(_settingsBoxName)) {
+        await Hive.box(_settingsBoxName).put(_autoCheckPrefKey, enabled);
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_autoCheckPrefKey, enabled);
+    } catch (e) {
+      debugPrint('خطأ في حفظ تفضيل التحقق التلقائي: $e');
+    }
+  }
+
+  /// استخراج رقم الإصدار النظيف وتجريده من البوادئ واللواحق
+  static String cleanVersion(String raw) {
+    var v = raw.trim();
+    if (v.startsWith('v') || v.startsWith('V')) {
+      v = v.substring(1).trim();
+    }
+    // إزالة رمز + ورقم البناء إن وجد
+    if (v.contains('+')) {
+      v = v.split('+').first.trim();
+    }
+    return v;
+  }
+
+  /// مقارنة رقمي الإصدار دلالياً (Semantic Versioning)
+  /// ترجع true فقط إذا كان newVersion أحدث وأعلى من currentVersion
+  static bool isNewerVersion(String currentVersion, String newVersion) {
+    try {
+      final currentClean = cleanVersion(currentVersion);
+      final newClean = cleanVersion(newVersion);
+
+      final currentParts = _extractVersionNumbers(currentClean);
+      final newParts = _extractVersionNumbers(newClean);
+
+      final maxLen = currentParts.length > newParts.length
+          ? currentParts.length
+          : newParts.length;
+
+      for (int i = 0; i < maxLen; i++) {
+        final cur = i < currentParts.length ? currentParts[i] : 0;
+        final nw = i < newParts.length ? newParts[i] : 0;
+
+        if (nw > cur) return true;
+        if (nw < cur) return false;
+      }
+
+      // إذا تساوت الأرقام الأساسية، نقارن رقم البناء إن وُجد
+      final currentBuild = _extractBuildNumber(currentVersion);
+      final newBuild = _extractBuildNumber(newVersion);
+      if (newBuild > currentBuild) {
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      debugPrint('خطأ في مقارنة الإصدارات: $e');
+      return false;
+    }
+  }
+
+  static List<int> _extractVersionNumbers(String version) {
+    return version
+        .split(RegExp(r'[^0-9]+'))
+        .where((part) => part.isNotEmpty)
+        .map(int.tryParse)
+        .whereType<int>()
+        .toList();
+  }
+
+  static int _extractBuildNumber(String version) {
+    if (!version.contains('+')) return 0;
+    final parts = version.split('+');
+    if (parts.length > 1) {
+      return int.tryParse(parts[1].trim()) ?? 0;
+    }
+    return 0;
+  }
+
+  /// الاتصال بـ GitHub API وجلب بيانات آخر إصدار متوفر
+  static Future<AppUpdateInfo> fetchLatestRelease() async {
+    // 1. الحصول على إصدار التطبيق الحالي
+    final packageInfo = await PackageInfo.fromPlatform();
+    final currentVersion = packageInfo.version.trim();
+
+    final uri = Uri.parse(githubApiUrl);
     final response = await http
         .get(
           uri,
           headers: {
-            'Accept': 'application/json',
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Accept': 'application/vnd.github.v3+json',
+            'User-Agent': 'Dawami-App-Updater',
           },
         )
-        .timeout(const Duration(seconds: 8));
+        .timeout(const Duration(seconds: 12));
 
     if (response.statusCode == 200) {
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      if (decoded is Map<String, dynamic>) {
-        return decoded;
+      final Map<String, dynamic> data =
+          jsonDecode(utf8.decode(response.bodyBytes));
+
+      final String tagName = (data['tag_name'] ?? '').toString().trim();
+      final String releaseName = (data['name'] ?? tagName).toString().trim();
+      final String body = (data['body'] ?? '').toString().trim();
+      final String htmlUrl = (data['html_url'] ?? '').toString().trim();
+
+      DateTime? publishedAt;
+      if (data['published_at'] != null) {
+        publishedAt = DateTime.tryParse(data['published_at'].toString());
       }
-    } else {
-      debugPrint("Update URL returned status: ${response.statusCode}");
-    }
-  } catch (e) {
-    debugPrint("خطأ في جلب ملف التحديث من الرابط المباشر: $e");
-  }
 
-  // محاولة احتياطية من Supabase
-  try {
-    return await SupabaseSyncService.fetchLatestUpdate();
-  } catch (_) {
-    return null;
-  }
-}
+      // البحث عن ملف الـ APK في قائمة المرفقات (Assets)
+      String apkUrl = '';
+      String? assetName;
+      int? fileSizeBytes;
 
-/// دالة للتحقق من وجود تحديث جديد للتطبيق عبر الرابط المباشر
-Future<bool> checkUpdate(BuildContext context, {bool manual = false}) async {
-  try {
-    final data = await fetchUpdateData();
-    if (data == null) {
-      if (manual && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Text(
-                'تعذر الوصول إلى سيرفر التحديثات حالياً. يرجى التأكد من الاتصال بالإنترنت.',
-              ),
-            ),
-            backgroundColor: Color(0xFFEF4444),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      final List assets = data['assets'] as List? ?? [];
+      for (final asset in assets) {
+        if (asset is Map<String, dynamic>) {
+          final String name = (asset['name'] ?? '').toString().toLowerCase();
+          final String downloadUrl =
+              (asset['browser_download_url'] ?? '').toString();
+          final String contentType =
+              (asset['content_type'] ?? '').toString().toLowerCase();
+
+          if (name.endsWith('.apk') ||
+              contentType == 'application/vnd.android.package-archive') {
+            apkUrl = downloadUrl;
+            assetName = asset['name']?.toString();
+            fileSizeBytes = int.tryParse(asset['size']?.toString() ?? '');
+            break;
+          }
+        }
       }
-      return true;
-    }
 
-    final PackageInfo info = await PackageInfo.fromPlatform();
-    final String currentVersion = info.version.trim();
-
-    final String newVersion = (data["version"] ?? "").toString().trim();
-    final String apkUrl = (data["download_url"] ?? data["url"] ?? "")
-        .toString()
-        .trim();
-    final String updateNotes =
-        (data["message"] ??
-                data["notes"] ??
-                "تتوفر ميزات جديدة وتحسينات في الأداء. يرجى التحديث الآن.")
-            .toString()
-            .trim();
-    final bool forceUpdate = data["force"] == true;
-
-    debugPrint("النسخة الحالية: $currentVersion");
-    debugPrint("نسخة الرابط المباشر: $newVersion");
-
-    if (newVersion.isEmpty || !_isNewerVersion(currentVersion, newVersion)) {
-      if (manual && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'أنت تستخدم أحدث إصدار من التطبيق حالياً (v$currentVersion).',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            backgroundColor: const Color(0xFF10B981),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      // إذا لم يتم العثور على APK مباشر، نحاول أخذ أول مرفق أو رابط صفحة الإصدار
+      if (apkUrl.isEmpty && assets.isNotEmpty) {
+        final firstAsset = assets.first;
+        if (firstAsset is Map<String, dynamic>) {
+          apkUrl = (firstAsset['browser_download_url'] ?? '').toString();
+          assetName = firstAsset['name']?.toString();
+          fileSizeBytes = int.tryParse(firstAsset['size']?.toString() ?? '');
+        }
       }
-      return true;
-    }
 
-    if (!context.mounted) {
-      return true;
-    }
+      final version = cleanVersion(tagName);
+      final hasUpdate = isNewerVersion(currentVersion, tagName);
 
-    await showDialog(
-      context: context,
-      barrierDismissible: !forceUpdate,
-      builder: (dialogCtx) => PopScope(
-        canPop: !forceUpdate,
-        child: _UpdateDialog(
-          newVersion: newVersion,
-          apkUrl: apkUrl,
-          updateNotes: updateNotes,
-          isForceUpdate: forceUpdate,
-        ),
-      ),
-    );
-
-    return false;
-  } catch (e) {
-    debugPrint("خطأ في التحقق من التحديث: $e");
-    if (manual && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Text('خطأ أثناء فحص التحديثات: $e'),
-          ),
-          backgroundColor: const Color(0xFFEF4444),
-          behavior: SnackBarBehavior.floating,
-        ),
+      return AppUpdateInfo(
+        tagName: tagName,
+        version: version,
+        title: releaseName.isNotEmpty ? releaseName : 'إصدار $version',
+        releaseNotes: body,
+        htmlUrl: htmlUrl.isNotEmpty
+            ? htmlUrl
+            : 'https://github.com/$githubOwner/$githubRepo/releases',
+        apkUrl: apkUrl,
+        assetName: assetName,
+        fileSizeBytes: fileSizeBytes,
+        publishedAt: publishedAt,
+        currentVersion: currentVersion,
+        hasUpdate: hasUpdate,
       );
+    } else if (response.statusCode == 404) {
+      throw Exception('لم يتم العثور على أي إصدارات منشورة في المستودع.');
+    } else if (response.statusCode == 403) {
+      throw Exception('تم تجاوز الحد المسموح به لطلبات GitHub مؤقتاً.');
+    } else {
+      throw Exception('استجابة غير متوقعة من GitHub (${response.statusCode})');
     }
-    return true;
-  }
-}
-
-/// دالة مساعدة لمقارنة رقم الإصدار
-bool _isNewerVersion(String current, String news) {
-  final currentParts = _versionParts(current);
-  final newParts = _versionParts(news);
-  final maxLength = currentParts.length > newParts.length
-      ? currentParts.length
-      : newParts.length;
-
-  for (int i = 0; i < maxLength; i++) {
-    final currentPart = i < currentParts.length ? currentParts[i] : 0;
-    final newPart = i < newParts.length ? newParts[i] : 0;
-
-    if (newPart > currentPart) return true;
-    if (newPart < currentPart) return false;
   }
 
-  return false;
-}
+  /// الدالة الرئيسية للتحقق وتنبيه المستخدم
+  /// [isManual]: إذا كان true (تم الضغط من الإعدادات)، يُظهر رسائل تأكيد أو خطأ
+  /// إذا كان false (فحص تلقائي عند التشغيل)، يكون صامتاً إلا في حال وجود تحديث جديد
+  static Future<void> checkAndPromptUpdate(
+    BuildContext context, {
+    bool isManual = false,
+  }) async {
+    // إذا كان فحصاً تلقائياً، نتأكد أولاً من تفعيل الميزة في الإعدادات
+    if (!isManual && !autoCheckEnabledNotifier.value) {
+      return;
+    }
 
-List<int> _versionParts(String version) {
-  final values = version
-      .toLowerCase()
-      .split(RegExp(r'[^0-9]+'))
-      .where((part) => part.isNotEmpty)
-      .map(int.tryParse)
-      .whereType<int>()
-      .toList();
+    try {
+      final info = await fetchLatestRelease();
 
-  return values.isEmpty ? const [0] : values;
-}
+      if (!context.mounted) return;
 
-/// تصميم واجهة نافذة التحديث المنبثقة
-class _UpdateDialog extends StatelessWidget {
-  final String newVersion;
-  final String apkUrl;
-  final String updateNotes;
-  final bool isForceUpdate;
+      if (info.hasUpdate) {
+        // إظهار نافذة التحديث المنبثقة
+        await showDialog(
+          context: context,
+          barrierDismissible: true,
+          builder: (dialogContext) => UpdateDialog(updateInfo: info),
+        );
+      } else {
+        // المستخدم على أحدث إصدار
+        if (isManual) {
+          _showSnackBar(
+            context,
+            'أنت تستخدم أحدث إصدار من التطبيق (v${info.currentVersion}).',
+            isSuccess: true,
+          );
+        }
+      }
+    } on SocketException {
+      if (isManual && context.mounted) {
+        _showSnackBar(
+          context,
+          'تعذر الاتصال بالإنترنت للتحقق من التحديثات.',
+          isError: true,
+        );
+      }
+    } on TimeoutException {
+      if (isManual && context.mounted) {
+        _showSnackBar(
+          context,
+          'انتهت مهلة الاتصال بالخادم. يرجى التحقق من جودة الإنترنت.',
+          isError: true,
+        );
+      }
+    } catch (e) {
+      debugPrint('خطأ أثناء فحص التحديثات: $e');
+      if (isManual && context.mounted) {
+        _showSnackBar(
+          context,
+          'حدث خطأ أثناء فحص التحديثات: ${e.toString().replaceAll('Exception:', '').trim()}',
+          isError: true,
+        );
+      }
+    }
+  }
 
-  const _UpdateDialog({
-    required this.newVersion,
-    required this.apkUrl,
-    required this.updateNotes,
-    this.isForceUpdate = false,
-  });
+  static void _showSnackBar(
+    BuildContext context,
+    String message, {
+    bool isSuccess = false,
+    bool isError = false,
+  }) {
+    final bgColor = isError
+        ? const Color(0xFFEF4444)
+        : (isSuccess ? const Color(0xFF10B981) : const Color(0xFF3B82F6));
 
-  @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        elevation: 10,
-        backgroundColor: Colors.transparent,
-        child: Stack(
-          alignment: Alignment.topCenter,
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.15),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
+    final icon = isError
+        ? Icons.error_outline_rounded
+        : (isSuccess ? Icons.check_circle_rounded : Icons.info_outline_rounded);
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Row(
+            children: [
+              Icon(icon, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    "تحديث جديد متاح للتطبيق",
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E293B),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEEF2FF),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      "الإصدار الجديد: v$newVersion",
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF4F46E5),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.grey.shade200),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(
-                              Icons.notes_rounded,
-                              size: 16,
-                              color: Color(0xFF64748B),
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'ملاحظات وميزات التحديث:',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          updateNotes,
-                          textAlign: TextAlign.start,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            height: 1.5,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // زر "تحديث الآن وتحميل مباشر"
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        final Uri? uri = Uri.tryParse(apkUrl);
-
-                        if (uri == null ||
-                            !["http", "https"].contains(uri.scheme)) {
-                          debugPrint("عنوان التحديث غير صالح: $apkUrl");
-                          return;
-                        }
-
-                        try {
-                          if (await canLaunchUrl(uri)) {
-                            await launchUrl(
-                              uri,
-                              mode: LaunchMode.externalApplication,
-                            );
-                          }
-                        } catch (e) {
-                          debugPrint("خطأ أثناء محاولة تحميل التحديث: $e");
-                        }
-                      },
-                      icon: const Icon(
-                        Icons.download_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      label: const Text(
-                        "تحميل التحديث الآن",
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        elevation: 2,
-                      ),
-                    ),
-                  ),
-
-                  if (!isForceUpdate) ...[
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(
-                        'التذكير لاحقاً',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey.shade600,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // أيقونة التحديث الدائرية أعلى النافذة
-            Positioned(
-              top: -36,
-              child: Container(
-                height: 72,
-                width: 72,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Theme.of(context).colorScheme.primary,
-                      Theme.of(context).colorScheme.secondary,
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.35),
-                      blurRadius: 15,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.system_update_rounded,
-                  color: Colors.white,
-                  size: 36,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+        backgroundColor: bgColor,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        duration: const Duration(seconds: 4),
       ),
     );
   }
+}
+
+/// دالة مساعدة لتوفير التوافق مع الكود السابق في HomeScreen
+Future<bool> checkUpdate(BuildContext context, {bool manual = false}) async {
+  await UpdateService.checkAndPromptUpdate(context, isManual: manual);
+  return true;
 }

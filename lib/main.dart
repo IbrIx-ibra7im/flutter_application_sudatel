@@ -5,6 +5,7 @@ import 'screens/splash_screen.dart';
 import 'services/supabase_sync_service.dart';
 import 'services/theme_service.dart';
 import 'services/technician_guide_service.dart';
+import 'services/update_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,8 @@ void main() async {
   await Hive.openBox('archive_bag_box');
   // تهيئة الثيمات وألوان المظهر وقاعدة البيانات المحلية
   await ThemeService.initialize();
+  // تهيئة خدمة تحديثات التطبيق التلقائية من GitHub
+  await UpdateService.initialize();
   // تهيئة أدلة الفني والملفات المحلية
   await TechnicianGuideService.initialize();
   // تهيئة مزامنة Supabase وقاعدة البيانات
