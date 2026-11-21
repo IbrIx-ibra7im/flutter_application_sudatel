@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام متابعة صيانة المولدات</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 10px;
+            color: #333;
+        }
+        .container {
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+        }
+        h2 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 22px;
+        }
+        /* نموذج الإدخال المتجاوب */
+        .form-group {
+            display: grid;
+            grid-template-columns: 2fr 1fr auto auto;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: #eef2f3;
+            padding: 15px;
+            border-radius: 8px;
+            align-items: center;
+        }
+        select, input, button {
+            padding: 12px;
+            font-size: 15px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            background-color: #fff;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background-color: #219653;
+        }
+        .add-site-btn {
+            background-color: #2980b9;
+        }
+        .add-site-btn:hover {
+            background-color: #1f618d;
+        }
+        /* جدول البيانات مع خاصية التمرير الأفقي للشاشات الصغيرة */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            margin-top: 10px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: center;
+            min-width: 950px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px 8px;
+            font-size: 13px;
+        }
+        th {
+            background-color: #2c3e50;
+            color: white;
+            white-space: nowrap;
+        }
+        /* ألوان التنبيه */
+        .status-danger {
+            background-color: #ffcdd2 !important;
+            color: #b71c1c;
+            font-weight: bold;
+        }
+        .status-normal {
+            background-color: #c8e6c9 !important;
+            color: #1b5e20;
+        }
+        .action-btns {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .service-btn, .delete-btn, .edit-btn {
+            padding: 7px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: bold;
+            border: none;
+            color: white;
+            transition: opacity 0.2s;
+        }
+        .oil-btn { background-color: #8e44ad; }
+        .oil-btn:hover { background-color: #732d91; }
+        
+        .filter-btn { background-color: #16a085; }
+        .filter-btn:hover { background-color: #117a65; }
+
+        .edit-btn { background-color: #f39c12; }
+        .edit-btn:hover { background-color: #d68910; }
+
+        .delete-btn { background-color: #e74c3c; }
+        .delete-btn:hover { background-color: #c0392b; }
+
+        .date-box {
+            background: #f9f9f9;
+            padding: 5px;
+            border-radius: 4px;
+            border: 1px dashed #ccc;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        /* تعديلات الشاشات الصغيرة (الهواتف المحمولة) */
+        @media (max-width: 768px) {
+            body {
+                padding: 5px;
+            }
+            .container {
+                padding: 10px;
+            }
+            .form-group {
+                grid-template-columns: 1fr;
+                gap: 8px;
+                padding: 10px;
+            }
+            h2 {
+                font-size: 18px;
+            }
+            select, input, button {
+                font-size: 14px;
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>نظام متابعة صيانة المولدات والفلتر</h2>
+
+    <!-- نموذج الإدخال -->
+    <div class="form-group">
+        <select id="siteSelect">
+            <option value="">-- اختر الموقع / المولد --</option>
+        </select>
+        <input type="number" id="newHoursInput" placeholder="الساعات الجديدة المضافة">
+        <button onclick="addHoursToGenerator()">إضافة الساعات</button>
+        <button class="add-site-btn" onclick="addNewSitePrompt()">+ إضافة موقع جديد</button>
+    </div>
+
+    <!-- جدول العرض المتجاوب -->
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>الرقم</th>
+                    <th>الموقع</th>
+                    <th>إجمالي الساعات</th>
+                    <th>حالة الفلتر</th>
+                    <th>تفاصيل الفلتر (700)</th>
+                    <th>تاريخ الفلتر (السابق / الحالي)</th>
+                    <th>حالة الزيت</th>
+                    <th>تفاصيل الزيت (400)</th>
+                    <th>تاريخ الزيت (السابق / الحالي)</th>
+                    <th>الإجراءات</th>
+                </tr>
+            </thead>
+            <tbody id="generatorTableBody">
+                <!-- سيتم تعبئة البيانات ديناميكياً هنا -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let databaseSites = JSON.parse(localStorage.getItem('databaseSites')) || [
+        "NTH-Wadihalfa-01-G-0148",
+        "NTH-Dongola-02-G-0210",
+        "KRT-Khartoum-01-G-0055",
+        "KRT-Omdurman-03-G-0112",
+        "PORT-Sudan-01-G-0301"
+    ];
+
+    let generators = JSON.parse(localStorage.getItem('generators')) || [
+        { 
+            id: 1, 
+            site: "NTH-Wadihalfa-01-G-0148", 
+            totalCurrent: 325, 
+            lastF: 0, 
+            lastO: 0,
+            prevFilterDate: "---",
+            currentFilterDate: "2026-09-01",
+            prevOilDate: "---",
+            currentOilDate: "2026-09-01"
+        }
+    ];
+
+    function populateDropdown() {
+        const select = document.getElementById('siteSelect');
+        select.innerHTML = '<option value="">-- اختر الموقع / المولد --</option>';
+        databaseSites.forEach(site => {
+            let option = document.createElement('option');
+            option.value = site;
+            option.textContent = site;
+            select.appendChild(option);
+        });
+    }
+
+    function addNewSitePrompt() {
+        let newSiteName = prompt("أدخل اسم الموقع / المولد الجديد:");
+        if (newSiteName && newSiteName.trim() !== "") {
+            newSiteName = newSiteName.trim();
+            if (databaseSites.includes(newSiteName)) {
+                alert("هذا الموقع موجود مسبقاً في القائمة!");
+                return;
+            }
+            databaseSites.push(newSiteName);
+            localStorage.setItem('databaseSites', JSON.stringify(databaseSites));
+            populateDropdown();
+            document.getElementById('siteSelect').value = newSiteName;
+            alert(`تمت إضافة الموقع "${newSiteName}" بنجاح!`);
+        }
+    }
+
+    function getCurrentDate() {
+        const d = new Date();
+        let month = '' + (d.getMonth() + 1),
+            day = '' + d.getDate(),
+            year = d.getFullYear();
+        if (month.length < 2) month = '0' + month;
+        if (day.length < 2) day = '0' + day;
+        return [year, month, day].join('-');
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('generatorTableBody');
+        tbody.innerHTML = '';
+
+        generators.forEach((gen, index) => {
+            if (!gen.prevFilterDate) gen.prevFilterDate = "---";
+            if (!gen.currentFilterDate) gen.currentFilterDate = "---";
+            if (!gen.prevOilDate) gen.prevOilDate = "---";
+            if (!gen.currentOilDate) gen.currentOilDate = "---";
+
+            // 1. حساب الفلتر (الحد الأقصى 700 ساعة)
+            let filterUsed = gen.totalCurrent - gen.lastF;
+            let filterStatus = "طبيعي";
+            let filterClass = "status-normal";
+            let filterText = "";
+
+            let filterRem = 700 - filterUsed;
+            if (filterRem <= 50) {
+                if (filterRem < 0) {
+                    let exceeded = Math.abs(filterRem);
+                    filterStatus = "إنذار";
+                    filterClass = "status-danger";
+                    filterText = `متجاوز بـ: ${exceeded} ساعة`;
+                } else {
+                    filterStatus = "إنذار";
+                    filterClass = "status-danger";
+                    filterText = `المتبقي: ${filterRem} ساعة`;
+                }
+            } else {
+                filterText = `المتبقي: ${filterRem} ساعة`;
+            }
+
+            // 2. حساب الزيت (الحد الأقصى 400 ساعة، والإنذار عند 350 فأكثر)
+            let oilUsed = gen.totalCurrent - gen.lastO;
+            let oilStatus = "طبيعي";
+            let oilClass = "status-normal";
+            let oilText = "";
+
+            let oilRem = 400 - oilUsed;
+            if (oilUsed >= 350) {
+                if (oilUsed > 400) {
+                    let exceededOil = oilUsed - 400;
+                    oilStatus = "إنذار";
+                    oilClass = "status-danger";
+                    oilText = `متجاوز بـ: ${exceededOil} ساعة`;
+                } else {
+                    oilStatus = "إنذار";
+                    oilClass = "status-danger";
+                    oilText = `المتبقي: ${oilRem} ساعة`;
+                }
+            } else {
+                oilText = `المتبقي: ${oilRem} ساعة`;
+            }
+
+            let row = `<tr>
+                <td>${index + 1}</td>
+                <td>${gen.site}</td>
+                <td><strong>${gen.totalCurrent}</strong></td>
+                <td class="${filterClass}">${filterStatus}</td>
+                <td>${filterText} (استُهلك: ${filterUsed})</td>
+                <td>
+                    <div class="date-box">
+                        <span style="color: #2980b9;">السابق:</span> ${gen.prevFilterDate}<br>
+                        <span style="color: #27ae60; font-weight: bold;">الحالي:</span> ${gen.currentFilterDate}
+                    </div>
+                </td>
+                <td class="${oilClass}">${oilStatus}</td>
+                <td>${oilText} (استُهلك: ${oilUsed})</td>
+                <td>
+                    <div class="date-box">
+                        <span style="color: #2980b9;">السابق:</span> ${gen.prevOilDate}<br>
+                        <span style="color: #27ae60; font-weight: bold;">الحالي:</span> ${gen.currentOilDate}
+                    </div>
+                </td>
+                <td>
+                    <div class="action-btns">
+                        <button class="service-btn oil-btn" onclick="renewOil(${index})">تغيير الزيت</button>
+                        <button class="service-btn filter-btn" onclick="renewFilter(${index})">تغيير الفلتر</button>
+                        <button class="edit-btn" onclick="editGenerator(${index})">تعديل</button>
+                        <button class="delete-btn" onclick="deleteGen(${index})">حذف</button>
+                    </div>
+                </td>
+            </tr>`;
+            tbody.innerHTML += row;
+        });
+
+        localStorage.setItem('generators', JSON.stringify(generators));
+    }
+
+    function addHoursToGenerator() {
+        const site = document.getElementById('siteSelect').value;
+        const addedHours = parseFloat(document.getElementById('newHoursInput').value);
+
+        if (!site || isNaN(addedHours) || addedHours <= 0) {
+            alert("الرجاء اختيار الموقع وإدخال ساعات صحيحة!");
+            return;
+        }
+
+        let existing = generators.find(g => g.site === site);
+        if (existing) {
+            existing.totalCurrent += addedHours;
+        } else {
+            let today = getCurrentDate();
+            generators.push({ 
+                id: generators.length + 1, 
+                site: site, 
+                totalCurrent: addedHours, 
+                lastF: 0, 
+                lastO: 0,
+                prevFilterDate: "---",
+                currentFilterDate: today,
+                prevOilDate: "---",
+                currentOilDate: today
+            });
+        }
+
+        document.getElementById('siteSelect').value = '';
+        document.getElementById('newHoursInput').value = '';
+        renderTable();
+    }
+
+    function editGenerator(index) {
+        let gen = generators[index];
+        
+        // 1. تعديل اسم الموقع
+        let newSiteName = prompt("تعديل اسم الموقع / المولد:", gen.site);
+        if (newSiteName === null) return; 
+        newSiteName = newSiteName.trim();
+        if (newSiteName === "") {
+            alert("لا يمكن أن يكون اسم الموقع فارغاً!");
+            return;
+        }
+
+        // 2. تعديل إجمالي الساعات
+        let newHours = prompt("تعديل إجمالي الساعات الحالية:", gen.totalCurrent);
+        if (newHours === null) return; 
+        let parsedHours = parseFloat(newHours);
+        if (isNaN(parsedHours) || parsedHours < 0) {
+            alert("الرجاء إدخال رقم صحيح ومقبول للساعات!");
+            return;
+        }
+
+        // تطبيق التعديلات
+        gen.site = newSiteName;
+        gen.totalCurrent = parsedHours;
+        renderTable();
+    }
+
+    function renewOil(index) {
+        if (confirm(`هل تم تغيير زيت المولد "${generators[index].site}"؟ سيتم تحديث تاريخ الزيت وتصفير العداد.`)) {
+            let today = getCurrentDate();
+            generators[index].prevOilDate = generators[index].currentOilDate;
+            generators[index].currentOilDate = today;
+            generators[index].lastO = generators[index].totalCurrent;
+            renderTable();
+        }
+    }
+
+    function renewFilter(index) {
+        if (confirm(`هل تم تغيير فلتر المولد "${generators[index].site}"؟ سيتم تحديث تاريخ الفلتر وتصفير العداد.`)) {
+            let today = getCurrentDate();
+            generators[index].prevFilterDate = generators[index].currentFilterDate;
+            generators[index].currentFilterDate = today;
+            generators[index].lastF = generators[index].totalCurrent;
+            renderTable();
+        }
+    }
+
+    function deleteGen(index) {
+        if (confirm("هل أنت متأكد من حذف هذا المولد من الجدول؟")) {
+            generators.splice(index, 1);
+            renderTable();
+        }
+    }
+
+    populateDropdown();
+    renderTable();
+</script>
+
+</body>
+</html>
