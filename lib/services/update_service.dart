@@ -50,11 +50,12 @@ class AppUpdateInfo {
 
 /// خدمة متكاملة لإدارة وفحص تحديثات تطبيق دوامي من مستودع GitHub
 class UpdateService {
-  // معلومات مستودع GitHub الرسمي
+  // معلومات مستودعات GitHub الرسمية التي يتم فحص التحديثات منها بالترتيب
   static const String githubOwner = 'IbrIx-ibra7im';
-  static const String githubRepo = 'dawami-sd';
-  static const String githubApiUrl =
-      'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
+  static const List<String> githubRepos = [
+    'dawami-sd',
+    'flutter_application_sudatel',
+  ];
 
   // مفاتيح التخزين المحلي
   static const String _settingsBoxName = 'app_settings_box';
@@ -176,90 +177,104 @@ class UpdateService {
     final packageInfo = await PackageInfo.fromPlatform();
     final currentVersion = packageInfo.version.trim();
 
-    final uri = Uri.parse(githubApiUrl);
-    final response = await http
-        .get(
-          uri,
-          headers: {
-            'Accept': 'application/vnd.github.v3+json',
-            'User-Agent': 'Dawami-App-Updater',
-          },
-        )
-        .timeout(const Duration(seconds: 12));
+    Map<String, dynamic>? latestReleaseData;
+    String matchedRepo = githubRepos.first;
 
-    if (response.statusCode == 200) {
-      final Map<String, dynamic> data =
-          jsonDecode(utf8.decode(response.bodyBytes));
+    // محاولة جلب أحدث إصدار من المستودعات المتاحة
+    for (final repo in githubRepos) {
+      final url = 'https://api.github.com/repos/$githubOwner/$repo/releases/latest';
+      try {
+        final uri = Uri.parse(url);
+        final response = await http
+            .get(
+              uri,
+              headers: {
+                'Accept': 'application/vnd.github.v3+json',
+                'User-Agent': 'Dawami-App-Updater',
+              },
+            )
+            .timeout(const Duration(seconds: 10));
 
-      final String tagName = (data['tag_name'] ?? '').toString().trim();
-      final String releaseName = (data['name'] ?? tagName).toString().trim();
-      final String body = (data['body'] ?? '').toString().trim();
-      final String htmlUrl = (data['html_url'] ?? '').toString().trim();
-
-      DateTime? publishedAt;
-      if (data['published_at'] != null) {
-        publishedAt = DateTime.tryParse(data['published_at'].toString());
-      }
-
-      // البحث عن ملف الـ APK في قائمة المرفقات (Assets)
-      String apkUrl = '';
-      String? assetName;
-      int? fileSizeBytes;
-
-      final List assets = data['assets'] as List? ?? [];
-      for (final asset in assets) {
-        if (asset is Map<String, dynamic>) {
-          final String name = (asset['name'] ?? '').toString().toLowerCase();
-          final String downloadUrl =
-              (asset['browser_download_url'] ?? '').toString();
-          final String contentType =
-              (asset['content_type'] ?? '').toString().toLowerCase();
-
-          if (name.endsWith('.apk') ||
-              contentType == 'application/vnd.android.package-archive') {
-            apkUrl = downloadUrl;
-            assetName = asset['name']?.toString();
-            fileSizeBytes = int.tryParse(asset['size']?.toString() ?? '');
+        if (response.statusCode == 200) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is Map<String, dynamic> && decoded['tag_name'] != null) {
+            latestReleaseData = decoded;
+            matchedRepo = repo;
             break;
           }
         }
+      } catch (e) {
+        debugPrint('تعذر جلب التحديث من $repo: $e');
       }
+    }
 
-      // إذا لم يتم العثور على APK مباشر، نحاول أخذ أول مرفق أو رابط صفحة الإصدار
-      if (apkUrl.isEmpty && assets.isNotEmpty) {
-        final firstAsset = assets.first;
-        if (firstAsset is Map<String, dynamic>) {
-          apkUrl = (firstAsset['browser_download_url'] ?? '').toString();
-          assetName = firstAsset['name']?.toString();
-          fileSizeBytes = int.tryParse(firstAsset['size']?.toString() ?? '');
+    if (latestReleaseData == null) {
+      throw Exception('لم يتم العثور على أي إصدار منشور (Release) في مستودع GitHub.');
+    }
+
+    final data = latestReleaseData;
+    final String tagName = (data['tag_name'] ?? '').toString().trim();
+    final String releaseName = (data['name'] ?? tagName).toString().trim();
+    final String body = (data['body'] ?? '').toString().trim();
+    final String htmlUrl = (data['html_url'] ?? '').toString().trim();
+
+    DateTime? publishedAt;
+    if (data['published_at'] != null) {
+      publishedAt = DateTime.tryParse(data['published_at'].toString());
+    }
+
+    // البحث عن ملف الـ APK في قائمة المرفقات (Assets)
+    String apkUrl = '';
+    String? assetName;
+    int? fileSizeBytes;
+
+    final List assets = data['assets'] as List? ?? [];
+    for (final asset in assets) {
+      if (asset is Map<String, dynamic>) {
+        final String name = (asset['name'] ?? '').toString().toLowerCase();
+        final String downloadUrl =
+            (asset['browser_download_url'] ?? '').toString();
+        final String contentType =
+            (asset['content_type'] ?? '').toString().toLowerCase();
+
+        if (name.endsWith('.apk') ||
+            contentType == 'application/vnd.android.package-archive') {
+          apkUrl = downloadUrl;
+          assetName = asset['name']?.toString();
+          fileSizeBytes = int.tryParse(asset['size']?.toString() ?? '');
+          break;
         }
       }
-
-      final version = cleanVersion(tagName);
-      final hasUpdate = isNewerVersion(currentVersion, tagName);
-
-      return AppUpdateInfo(
-        tagName: tagName,
-        version: version,
-        title: releaseName.isNotEmpty ? releaseName : 'إصدار $version',
-        releaseNotes: body,
-        htmlUrl: htmlUrl.isNotEmpty
-            ? htmlUrl
-            : 'https://github.com/$githubOwner/$githubRepo/releases',
-        apkUrl: apkUrl,
-        assetName: assetName,
-        fileSizeBytes: fileSizeBytes,
-        publishedAt: publishedAt,
-        currentVersion: currentVersion,
-        hasUpdate: hasUpdate,
-      );
-    } else if (response.statusCode == 404) {
-      throw Exception('لم يتم العثور على أي إصدارات منشورة في المستودع.');
-    } else if (response.statusCode == 403) {
-      throw Exception('تم تجاوز الحد المسموح به لطلبات GitHub مؤقتاً.');
-    } else {
-      throw Exception('استجابة غير متوقعة من GitHub (${response.statusCode})');
     }
+
+    // إذا لم يتم العثور على APK مباشر، نحاول أخذ أول مرفق أو رابط صفحة الإصدار
+    if (apkUrl.isEmpty && assets.isNotEmpty) {
+      final firstAsset = assets.first;
+      if (firstAsset is Map<String, dynamic>) {
+        apkUrl = (firstAsset['browser_download_url'] ?? '').toString();
+        assetName = firstAsset['name']?.toString();
+        fileSizeBytes = int.tryParse(firstAsset['size']?.toString() ?? '');
+      }
+    }
+
+    final version = cleanVersion(tagName);
+    final hasUpdate = isNewerVersion(currentVersion, tagName);
+
+    return AppUpdateInfo(
+      tagName: tagName,
+      version: version,
+      title: releaseName.isNotEmpty ? releaseName : 'إصدار $version',
+      releaseNotes: body,
+      htmlUrl: htmlUrl.isNotEmpty
+          ? htmlUrl
+          : 'https://github.com/$githubOwner/$matchedRepo/releases',
+      apkUrl: apkUrl,
+      assetName: assetName,
+      fileSizeBytes: fileSizeBytes,
+      publishedAt: publishedAt,
+      currentVersion: currentVersion,
+      hasUpdate: hasUpdate,
+    );
   }
 
   /// الدالة الرئيسية للتحقق وتنبيه المستخدم
