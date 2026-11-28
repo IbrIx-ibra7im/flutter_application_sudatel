@@ -1,6 +1,6 @@
 #define MyAppName "Sudatel Workshop & Generator System"
 #define MyAppNameAr "نظام إدارة الورش والحراسة وصيانة المولدات"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "Sudatel Telecom Group"
 #define MyAppExeName "SudatelWorkshopManager.exe"
 
@@ -14,7 +14,7 @@ DefaultDirName={autopf}\SudatelWorkshopManager
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=..\release
-OutputBaseFilename=Sudatel_Workshop_Manager_Setup_v1.1.0
+OutputBaseFilename=Sudatel_Workshop_Manager_Setup_v1.2.0
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 Compression=lzma2/max
 SolidCompression=yes

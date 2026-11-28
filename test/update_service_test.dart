@@ -1,9 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_application/services/update_service.dart';
 import 'package:flutter_application/widgets/update_dialog.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'Sudatel App',
+      packageName: 'com.sudatel.app',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+  });
+
   group('UpdateService Version Comparison Tests', () {
     test('cleanVersion strips leading v/V and build numbers', () {
       expect(UpdateService.cleanVersion('v1.0.0'), '1.0.0');
@@ -13,25 +26,19 @@ void main() {
     });
 
     test('isNewerVersion correctly detects higher versions', () {
-      // إصدار أحدث برقم فرعي
       expect(UpdateService.isNewerVersion('1.0.0', '1.1.0'), isTrue);
       expect(UpdateService.isNewerVersion('1.0.0', 'v1.1.0'), isTrue);
       expect(UpdateService.isNewerVersion('v1.0.0', '1.0.1'), isTrue);
       expect(UpdateService.isNewerVersion('1.0.0', '2.0.0'), isTrue);
-
-      // إصدار أحدث مع رقم بناء
       expect(UpdateService.isNewerVersion('1.0.0+1', '1.0.0+2'), isTrue);
       expect(UpdateService.isNewerVersion('1.0.0+1', 'v1.1.0'), isTrue);
     });
 
     test('isNewerVersion returns false for equal or older versions', () {
-      // إصدار متطابق
       expect(UpdateService.isNewerVersion('1.0.0', '1.0.0'), isFalse);
       expect(UpdateService.isNewerVersion('1.0.0', 'v1.0.0'), isFalse);
       expect(UpdateService.isNewerVersion('1.0.0+1', 'v1.0.0'), isFalse);
       expect(UpdateService.isNewerVersion('1.0.0+1', '1.0.0+1'), isFalse);
-
-      // إصدار أقدم
       expect(UpdateService.isNewerVersion('1.1.0', '1.0.0'), isFalse);
       expect(UpdateService.isNewerVersion('2.0.0', '1.9.9'), isFalse);
       expect(UpdateService.isNewerVersion('1.0.1', '1.0.0'), isFalse);
@@ -44,8 +51,9 @@ void main() {
         version: '1.1.0',
         title: 'v1.1.0',
         releaseNotes: 'تحسينات عامة',
-        htmlUrl: 'https://github.com/IbrIx-ibra7im/dawami-sd/releases/tag/v1.1.0',
-        apkUrl: 'https://github.com/IbrIx-ibra7im/dawami-sd/releases/download/v1.1.0/app-release.apk',
+        htmlUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.1.0',
+        downloadUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.1.0/app-release.apk',
+        assetName: 'app-release.apk',
         fileSizeBytes: 88200981, // ~84.1 MB
         currentVersion: '1.0.0',
         hasUpdate: true,
@@ -59,7 +67,7 @@ void main() {
         title: 'v1.1.0',
         releaseNotes: '',
         htmlUrl: '',
-        apkUrl: '',
+        downloadUrl: '',
         fileSizeBytes: 512000, // 500 KB
         currentVersion: '1.0.0',
         hasUpdate: true,
@@ -69,15 +77,91 @@ void main() {
     });
   });
 
+  group('DownloadProgress Calculations', () {
+    test('Formats speeds and sizes correctly in Arabic', () {
+      final progress = DownloadProgress(
+        downloadedBytes: 15 * 1024 * 1024,
+        totalBytes: 30 * 1024 * 1024,
+        percentage: 50.0,
+        speedBytesPerSec: 2.5 * 1024 * 1024,
+        remainingTime: const Duration(seconds: 6),
+        status: UpdateStatus.downloading,
+      );
+
+      expect(progress.formattedDownloadedSize, contains('15.0 ميجابايت'));
+      expect(progress.formattedTotalSize, contains('30.0 ميجابايت'));
+      expect(progress.formattedSpeed, contains('2.5 م.ب/ث'));
+      expect(progress.formattedRemainingTime, contains('6 ثانية'));
+    });
+  });
+
+  group('parseReleaseData Platform Asset Selection & SHA-256 Tests', () {
+    final mockReleaseData = {
+      'tag_name': 'v1.2.0',
+      'name': 'Sudatel Workshop Manager v1.2.0',
+      'body': 'سجل التغييرات:\n- إصلاحات عامة\nsha256: 54ea9d1b85e36c62e31fe52af7d52f3e1f4202f02790fd722840c96d31baa623',
+      'html_url': 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
+      'published_at': '2026-11-28T10:00:00Z',
+      'assets': [
+        {
+          'name': 'Sudatel_Setup_v1.2.0.exe',
+          'size': 25000000,
+          'browser_download_url': 'https://github.com/downloads/setup.exe',
+          'url': 'https://api.github.com/assets/101',
+          'digest': 'sha256:54ea9d1b85e36c62e31fe52af7d52f3e1f4202f02790fd722840c96d31baa623',
+        },
+        {
+          'name': 'app-release.apk',
+          'size': 79000000,
+          'browser_download_url': 'https://github.com/downloads/app.apk',
+          'url': 'https://api.github.com/assets/102',
+          'digest': 'sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
+        },
+      ],
+    };
+
+    test('Selects Windows installer when running on Windows', () {
+      final updateInfo = UpdateService.parseReleaseData(
+        mockReleaseData,
+        currentVersion: '1.1.0',
+        isWindowsOverride: true,
+        isAndroidOverride: false,
+      );
+
+      expect(updateInfo.hasUpdate, isTrue);
+      expect(updateInfo.version, '1.2.0');
+      expect(updateInfo.assetName, 'Sudatel_Setup_v1.2.0.exe');
+      expect(updateInfo.isWindowsAsset, isTrue);
+      expect(updateInfo.isAndroidAsset, isFalse);
+      expect(updateInfo.expectedSha256, '54ea9d1b85e36c62e31fe52af7d52f3e1f4202f02790fd722840c96d31baa623');
+    });
+
+    test('Selects APK when running on Android', () {
+      final updateInfo = UpdateService.parseReleaseData(
+        mockReleaseData,
+        currentVersion: '1.1.0',
+        isWindowsOverride: false,
+        isAndroidOverride: true,
+      );
+
+      expect(updateInfo.hasUpdate, isTrue);
+      expect(updateInfo.version, '1.2.0');
+      expect(updateInfo.assetName, 'app-release.apk');
+      expect(updateInfo.isAndroidAsset, isTrue);
+      expect(updateInfo.isWindowsAsset, isFalse);
+    });
+  });
+
   group('UpdateDialog Widget Tests', () {
     testWidgets('UpdateDialog displays all required elements in Arabic RTL', (WidgetTester tester) async {
       final updateInfo = AppUpdateInfo(
         tagName: 'v1.1.0',
         version: '1.1.0',
-        title: 'تحديث دوامي v1.1.0',
+        title: 'تحديث سوداتل v1.1.0',
         releaseNotes: '• إضافة ميزات متطورة\n• إصلاح مشكلات المزامنة',
-        htmlUrl: 'https://github.com/IbrIx-ibra7im/dawami-sd/releases/tag/v1.1.0',
-        apkUrl: 'https://github.com/IbrIx-ibra7im/dawami-sd/releases/download/v1.1.0/app-release.apk',
+        htmlUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.1.0',
+        downloadUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.1.0/app-release.apk',
+        assetName: 'app-release.apk',
         fileSizeBytes: 88200981,
         currentVersion: '1.0.0',
         hasUpdate: true,
@@ -92,13 +176,11 @@ void main() {
       );
 
       // التحقق من ظهور نصوص الواجهة
-      expect(find.text('🚀 إصدار جديد متوفر!'), findsOneWidget);
+      expect(find.text('🚀 يتوفر إصدار جديد للتطبيق'), findsOneWidget);
       expect(find.text('v1.0.0'), findsOneWidget);
       expect(find.text('v1.1.0'), findsOneWidget);
-      expect(find.text('تحديث الآن (تحميل APK)'), findsOneWidget);
-      expect(find.text('لاحقاً'), findsOneWidget);
+      expect(find.text('تذكيري لاحقاً'), findsOneWidget);
       expect(find.textContaining('إضافة ميزات متطورة'), findsOneWidget);
-      expect(find.textContaining('84.1 ميجابايت'), findsOneWidget);
     });
   });
 }

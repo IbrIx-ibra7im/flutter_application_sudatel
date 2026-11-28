@@ -11,8 +11,8 @@ void main() {
     PackageInfo.setMockInitialValues(
       appName: 'نظام إدارة الورش والحراسة',
       packageName: 'com.example.flutter_application',
-      version: '1.1.0',
-      buildNumber: '2',
+      version: '1.2.0',
+      buildNumber: '3',
       buildSignature: 'signature',
     );
   });

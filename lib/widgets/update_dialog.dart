@@ -1,9 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../services/update_service.dart';
 
-/// نافذة منبثقة تفاعلية لعرض تفاصيل التحديث الجديد من GitHub
-class UpdateDialog extends StatelessWidget {
+/// نافذة منبثقة تفاعلية واحترافية لنظام التحديث التلقائي والتنزيل المباشر
+class UpdateDialog extends StatefulWidget {
   final AppUpdateInfo updateInfo;
 
   const UpdateDialog({
@@ -11,65 +11,77 @@ class UpdateDialog extends StatelessWidget {
     required this.updateInfo,
   });
 
-  /// فتح رابط تحميل ملف الـ APK أو صفحة الإصدار في المتصفح الخارجي
-  Future<void> _launchDownload(BuildContext context) async {
-    final targetUrl = updateInfo.apkUrl.isNotEmpty
-        ? updateInfo.apkUrl
-        : updateInfo.htmlUrl;
+  @override
+  State<UpdateDialog> createState() => _UpdateDialogState();
+}
 
-    final Uri? uri = Uri.tryParse(targetUrl);
-    if (uri == null || !['http', 'https'].contains(uri.scheme)) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Text('رابط التحديث غير صالح.'),
-            ),
-            backgroundColor: Color(0xFFEF4444),
-          ),
-        );
-      }
-      return;
-    }
+class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderStateMixin {
+  late final UpdateDownloader _downloader;
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseAnimation;
 
-    try {
-      final launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!launched && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Text('تعذر فتح رابط التحميل. يرجى المحاولة يدوياً.'),
+  @override
+  void initState() {
+    super.initState();
+    _downloader = UpdateDownloader(updateInfo: widget.updateInfo);
+
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+
+    _pulseAnimation = Tween<double>(begin: 0.94, end: 1.06).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  void _startDownload() {
+    _downloader.startDownload();
+  }
+
+  void _cancelDownload() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('إلغاء التنزيل', style: TextStyle(fontWeight: FontWeight.bold)),
+          content: const Text('هل أنت متأكد من رغبتك في إلغاء تنزيل التحديث؟'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('متابعة التنزيل'),
             ),
-            backgroundColor: Color(0xFFEF4444),
-          ),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Text('خطأ أثناء فتح الرابط: $e'),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('نعم، إلغاء'),
             ),
-            backgroundColor: const Color(0xFFEF4444),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
+
+    if (confirm == true) {
+      await _downloader.cancelDownload();
+      if (mounted) {
+        Navigator.of(context).pop();
       }
     }
   }
 
-  /// فتح صفحة الإصدار على GitHub
-  Future<void> _launchGitHubRelease() async {
-    final Uri? uri = Uri.tryParse(updateInfo.htmlUrl);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+  void _installUpdate() {
+    _downloader.installUpdate(context);
   }
 
   @override
@@ -78,317 +90,853 @@ class UpdateDialog extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        elevation: 12,
-        backgroundColor: Colors.transparent,
-        child: Stack(
-          alignment: Alignment.topCenter,
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              constraints: const BoxConstraints(maxWidth: 440),
-              padding: const EdgeInsets.fromLTRB(20, 56, 20, 20),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.15),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-                border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : Colors.grey.shade200,
-                  width: 1,
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // العنوان الرئيسي
-                  const Text(
-                    '🚀 إصدار جديد متوفر!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'يتوفر إصدار أحدث لتطبيق دوامي (Dawami)',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // بطاقة مقارنة الإصدار الحالي بالإصدار الجديد
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // الإصدار الحالي
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                'الإصدار الحالي',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  'v${updateInfo.currentVersion}',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: isDark ? Colors.white70 : const Color(0xFF334155),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // سهم الانتقال
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Icon(
-                            Icons.arrow_back_rounded,
-                            color: primaryColor,
-                            size: 22,
-                          ),
-                        ),
-
-                        // الإصدار الجديد
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                'الإصدار الجديد',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: primaryColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: primaryColor.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: primaryColor.withValues(alpha: 0.3),
-                                  ),
-                                ),
-                                child: Text(
-                                  'v${updateInfo.version}',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: primaryColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // قسم سجل التحديثات والمميزات الجديدة
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.description_outlined,
-                        size: 16,
-                        color: primaryColor,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'تفاصيل ومميزات التحديث:',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF1E293B),
-                          ),
-                        ),
-                      ),
-                      if (updateInfo.fileSizeBytes != null && updateInfo.fileSizeBytes! > 0)
-                        Text(
-                          updateInfo.formattedFileSize,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isDark ? Colors.white54 : Colors.grey.shade600,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  // مربع ملاحظات التحديث (Scrollable)
-                  Container(
-                    constraints: const BoxConstraints(maxHeight: 150),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: SingleChildScrollView(
-                      child: Text(
-                        updateInfo.releaseNotes.trim().isNotEmpty
-                            ? updateInfo.releaseNotes.trim()
-                            : 'يتضمن هذا التحديث تحسينات وإصلاحات جديدة لتعزيز الأداء والاستقرار.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.5,
-                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // زر "تحديث الآن"
-                  SizedBox(
-                    height: 48,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _launchDownload(context),
-                      icon: const Icon(Icons.download_rounded, color: Colors.white, size: 20),
-                      label: Text(
-                        updateInfo.apkUrl.isNotEmpty
-                            ? 'تحديث الآن (تحميل APK)'
-                            : 'تحديث الآن',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        elevation: 1,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // زر "لاحقاً" وزر صفحة الإصدار
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextButton.icon(
-                          onPressed: _launchGitHubRelease,
-                          icon: const Icon(Icons.open_in_new, size: 14),
-                          label: const Text(
-                            'صفحة الإصدار على GitHub',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12),
-                          ),
-                          style: TextButton.styleFrom(
-                            foregroundColor: isDark ? Colors.white60 : Colors.grey.shade700,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text(
-                          'لاحقاً',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? Colors.white54 : Colors.grey.shade600,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-            // أيقونة التحديث الدائرية أعلى النافذة
-            Positioned(
-              top: -32,
-              child: Container(
-                height: 64,
-                width: 64,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        final currentStatus = _downloader.progressNotifier.value.status;
+        if (currentStatus == UpdateStatus.downloading ||
+            currentStatus == UpdateStatus.verifying ||
+            currentStatus == UpdateStatus.installing) {
+          _cancelDownload();
+        } else {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          elevation: 16,
+          backgroundColor: Colors.transparent,
+          child: Stack(
+            alignment: Alignment.topCenter,
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                constraints: const BoxConstraints(maxWidth: 480),
+                padding: const EdgeInsets.fromLTRB(22, 58, 22, 22),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      primaryColor,
-                      primaryColor.withValues(alpha: 0.8),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
+                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  borderRadius: BorderRadius.circular(26),
                   boxShadow: [
                     BoxShadow(
-                      color: primaryColor.withValues(alpha: 0.4),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
+                      color: Colors.black.withValues(alpha: 0.18),
+                      blurRadius: 30,
+                      offset: const Offset(0, 12),
                     ),
                   ],
                   border: Border.all(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    width: 3,
+                    color: isDark ? const Color(0xFF334155) : Colors.grey.shade200,
+                    width: 1.2,
                   ),
                 ),
-                child: const Icon(
-                  Icons.system_update_rounded,
-                  color: Colors.white,
-                  size: 32,
+                child: ValueListenableBuilder<DownloadProgress>(
+                  valueListenable: _downloader.progressNotifier,
+                  builder: (context, progress, _) {
+                    return AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: _buildContentByStatus(context, progress, isDark, primaryColor),
+                    );
+                  },
+                ),
+              ),
+
+              // الأيقونة العلوية المنبثقة
+              Positioned(
+                top: -34,
+                child: ValueListenableBuilder<DownloadProgress>(
+                  valueListenable: _downloader.progressNotifier,
+                  builder: (context, progress, _) {
+                    return _buildTopHeaderIcon(progress.status, primaryColor, isDark);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// أيقونة رأس النافذة المنبثقة بحسب الحالة
+  Widget _buildTopHeaderIcon(UpdateStatus status, Color primaryColor, bool isDark) {
+    Color iconBgColor = primaryColor;
+    IconData iconData = Icons.system_update_rounded;
+
+    if (status == UpdateStatus.readyToInstall || status == UpdateStatus.completed) {
+      iconBgColor = const Color(0xFF10B981); // Green
+      iconData = Icons.check_circle_rounded;
+    } else if (status == UpdateStatus.error) {
+      iconBgColor = const Color(0xFFEF4444); // Red
+      iconData = Icons.error_outline_rounded;
+    } else if (status == UpdateStatus.downloading || status == UpdateStatus.verifying) {
+      iconBgColor = const Color(0xFF3B82F6); // Blue
+      iconData = Icons.downloading_rounded;
+    }
+
+    return ScaleTransition(
+      scale: (status == UpdateStatus.downloading || status == UpdateStatus.verifying)
+          ? _pulseAnimation
+          : const AlwaysStoppedAnimation(1.0),
+      child: Container(
+        height: 68,
+        width: 68,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              iconBgColor,
+              iconBgColor.withValues(alpha: 0.82),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: iconBgColor.withValues(alpha: 0.45),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+          border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            width: 3.5,
+          ),
+        ),
+        child: Icon(
+          iconData,
+          color: Colors.white,
+          size: 34,
+        ),
+      ),
+    );
+  }
+
+  /// بناء المحتوى بحسب حالة التنزيل الحالية
+  Widget _buildContentByStatus(
+    BuildContext context,
+    DownloadProgress progress,
+    bool isDark,
+    Color primaryColor,
+  ) {
+    switch (progress.status) {
+      case UpdateStatus.downloading:
+        return _buildDownloadingView(context, progress, isDark, primaryColor);
+      case UpdateStatus.verifying:
+        return _buildVerifyingView(context, isDark, primaryColor);
+      case UpdateStatus.readyToInstall:
+        return _buildReadyToInstallView(context, isDark, primaryColor);
+      case UpdateStatus.installing:
+        return _buildInstallingView(context, isDark, primaryColor);
+      case UpdateStatus.completed:
+        return _buildCompletedView(context, isDark, primaryColor);
+      case UpdateStatus.error:
+        return _buildErrorView(context, progress, isDark, primaryColor);
+      case UpdateStatus.idle:
+      default:
+        return _buildOverviewView(context, isDark, primaryColor);
+    }
+  }
+
+  /// 1. واجهة استعراض تفاصيل التحديث قبل البدء
+  Widget _buildOverviewView(BuildContext context, bool isDark, Color primaryColor) {
+    return Column(
+      key: const ValueKey('overview_view'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // عنوان التحديث
+        const Text(
+          '🚀 يتوفر إصدار جديد للتطبيق',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.2,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'يمكنك التحديث مباشرة والتمتع بأحدث الميزات والإصلاحات',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // بطاقة مقارنة الإصدار الحالي بالإصدار الجديد
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // الإصدار الحالي
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      'الإصدار الحالي',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'v${widget.updateInfo.currentVersion}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white70 : const Color(0xFF334155),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // سهم الانتقال
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  color: primaryColor,
+                  size: 22,
+                ),
+              ),
+
+              // الإصدار الجديد
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      'الإصدار الجديد',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: primaryColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: primaryColor.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Text(
+                        'v${widget.updateInfo.version}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // قسم معلومات الحجم والملاحظات
+        Row(
+          children: [
+            Icon(
+              Icons.format_list_bulleted_rounded,
+              size: 16,
+              color: primaryColor,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'سجل التغييرات والمميزات الجديدة:',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                ),
+              ),
+            ),
+            if (widget.updateInfo.fileSizeBytes != null && widget.updateInfo.fileSizeBytes! > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: primaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.sd_storage_outlined, size: 12, color: primaryColor),
+                    const SizedBox(width: 4),
+                    Text(
+                      widget.updateInfo.formattedFileSize,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: primaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+
+        // صندوق ملاحظات التحديث
+        Container(
+          constraints: const BoxConstraints(maxHeight: 140),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: SingleChildScrollView(
+            child: Text(
+              widget.updateInfo.releaseNotes.trim().isNotEmpty
+                  ? widget.updateInfo.releaseNotes.trim()
+                  : 'يتضمن هذا التحديث تحسينات أمنية وإصلاحات استقرار وترقية للنظام.',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        // زر "تنزيل وتثبيت التحديث داخل التطبيق"
+        SizedBox(
+          height: 48,
+          child: ElevatedButton.icon(
+            onPressed: _startDownload,
+            icon: const Icon(Icons.download_rounded, color: Colors.white, size: 20),
+            label: Text(
+              Platform.isWindows
+                  ? 'تنزيل التحديث وتثبيته الآن'
+                  : 'تنزيل تحديث APK وتثبيته',
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              elevation: 2,
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        // زر الإلغاء / لاحقاً
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            'تذكيري لاحقاً',
+            style: TextStyle(
+              fontSize: 13,
+              color: isDark ? Colors.white54 : Colors.grey.shade600,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 2. واجهة التحميل المباشر مع شريط التقدم والسرعة
+  Widget _buildDownloadingView(
+    BuildContext context,
+    DownloadProgress progress,
+    bool isDark,
+    Color primaryColor,
+  ) {
+    final double value = (progress.percentage / 100.0).clamp(0.0, 1.0);
+
+    return Column(
+      key: const ValueKey('downloading_view'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'جاري تنزيل التحديث...',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'يتم جلب ملف التحديث مباشرة من GitHub Releases',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // بطاقة شريط التقدم والنسبة المئوية
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // النسبة المئوية وحجم البيانات
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${progress.percentage.toStringAsFixed(1)}%',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: primaryColor,
+                    ),
+                  ),
+                  Text(
+                    '${progress.formattedDownloadedSize} / ${progress.formattedTotalSize}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // شريط التحميل Progress Bar
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  height: 12,
+                  child: LinearProgressIndicator(
+                    value: value > 0 ? value : null,
+                    backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // السرعة والوقت المتبقي
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.speed_rounded, size: 15, color: isDark ? Colors.white60 : Colors.grey.shade700),
+                      const SizedBox(width: 4),
+                      Text(
+                        'السرعة: ${progress.formattedSpeed}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? Colors.white70 : Colors.grey.shade800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Icon(Icons.timer_outlined, size: 15, color: isDark ? Colors.white60 : Colors.grey.shade700),
+                      const SizedBox(width: 4),
+                      Text(
+                        'المتبقي: ${progress.formattedRemainingTime}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? Colors.white70 : Colors.grey.shade800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 24),
+
+        // زر إلغاء التنزيل
+        SizedBox(
+          height: 44,
+          child: OutlinedButton.icon(
+            onPressed: _cancelDownload,
+            icon: const Icon(Icons.close_rounded, size: 18),
+            label: const Text(
+              'إلغاء التنزيل',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFEF4444),
+              side: const BorderSide(color: Color(0xFFEF4444)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 3. واجهة التحقق من سلامة الملف
+  Widget _buildVerifyingView(BuildContext context, bool isDark, Color primaryColor) {
+    return Column(
+      key: const ValueKey('verifying_view'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'التحقق من سلامة التحديث...',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'يتم فحص توقيع التشفير (SHA-256) للتأكد من عدم تلف أو تعديل الملف',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          height: 36,
+          width: 36,
+          child: CircularProgressIndicator(
+            strokeWidth: 3,
+            color: primaryColor,
+          ),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  /// 4. واجهة اكتمال التنزيل وجاهزية التثبيت
+  Widget _buildReadyToInstallView(BuildContext context, bool isDark, Color primaryColor) {
+    return Column(
+      key: const ValueKey('ready_to_install_view'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          '✅ اكتمل التنزيل بنجاح!',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'تم فحص التحديث والتحقق من سلامة وصحة الملف، وهو جاهز للتثبيت الآن.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF10B981).withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: const Color(0xFF10B981).withValues(alpha: 0.3),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.security_rounded,
+                color: Color(0xFF10B981),
+                size: 24,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  Platform.isWindows
+                    ? 'سيتم إطلاق مثبت التحديث تلقائياً وإعادة تشغيل التطبيق بالنسخة الجديدة مع الحفاظ على كافة بياناتك.'
+                    : 'سيتم فتح مثبت الحزم لتثبيت الإصدار الجديد مباشرة على جهازك دون فقدان أي بيانات.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: isDark ? Colors.white70 : const Color(0xFF065F46),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 24),
+
+        // زر التثبيت
+        SizedBox(
+          height: 48,
+          child: ElevatedButton.icon(
+            onPressed: _installUpdate,
+            icon: const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            label: Text(
+              Platform.isWindows
+                  ? 'إعادة تشغيل التطبيق وتثبيت التحديث'
+                  : 'تثبيت التحديث الآن',
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              elevation: 2,
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            'تثبيت لاحقاً',
+            style: TextStyle(
+              fontSize: 13,
+              color: isDark ? Colors.white54 : Colors.grey.shade600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 5. واجهة جاري التثبيت
+  Widget _buildInstallingView(BuildContext context, bool isDark, Color primaryColor) {
+    return Column(
+      key: const ValueKey('installing_view'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'جاري تثبيت التحديث...',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          Platform.isWindows
+              ? 'يتم تشغيل برنامج التثبيت وإغلاق التطبيق للمتابعة...'
+              : 'يتم تشغيل مثبت الحزم لتأكيد التثبيت...',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 24),
+        const SizedBox(
+          height: 38,
+          width: 38,
+          child: CircularProgressIndicator(
+            strokeWidth: 3.5,
+            color: Color(0xFF10B981),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  /// 6. واجهة نجاح التثبيت
+  Widget _buildCompletedView(BuildContext context, bool isDark, Color primaryColor) {
+    return Column(
+      key: const ValueKey('completed_view'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'تم التحديث بنجاح! 🎉',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'تم بدء تثبيت التحديث بنجاح. شكراً لاستخدامك تطبيق دوامي.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          height: 44,
+          child: ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('إغلاق', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 7. واجهة حدوث خطأ أثناء التنزيل أو التثبيت
+  Widget _buildErrorView(
+    BuildContext context,
+    DownloadProgress progress,
+    bool isDark,
+    Color primaryColor,
+  ) {
+    return Column(
+      key: const ValueKey('error_view'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'فشل التحديث ⚠️',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFFEF4444),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'تعذر إتمام عملية تنزيل أو تثبيت التحديث.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // تفاصيل الخطأ
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEF4444).withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: const Color(0xFFEF4444).withValues(alpha: 0.25),
+            ),
+          ),
+          child: Text(
+            progress.errorMessage ?? 'حدث خطأ غير متوقع أثناء الاتصال بالخادم.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFFEF4444),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        // أزرار إعادة المحاولة والإغلاق
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: ElevatedButton.icon(
+                  onPressed: _startDownload,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('إعادة المحاولة', style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('إلغاء'),
                 ),
               ),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
