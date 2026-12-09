@@ -1041,83 +1041,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildVersionFooter() {
     return Center(
-      child: Column(
-        children: [
-          // صور المصمم بشكل دائري احترافي
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primary,
-                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.82),
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primary.withValues(alpha: 0.2),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: CircleAvatar(
-              radius: 36,
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: ClipOval(
-                child: Image.asset(
-                  'lib/assets/ibrahim.jpeg',
-                  width: 72,
-                  height: 72,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Icon(
-                    Icons.person,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 36,
-                  ),
-                ),
-              ),
-            ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          'إصدار التطبيق الحالي: $_appVersion',
+          style: TextStyle(
+            fontSize: 12,
+            color: context.textSecondaryColor,
+            fontWeight: FontWeight.w500,
           ),
-          const SizedBox(height: 12),
-          Text(
-            'تصميم وبرمجة',
-            style: TextStyle(
-              fontSize: 11,
-              color: context.textSecondaryColor,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'ابراهيم اسامة ابراهيم',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: context.textPrimaryColor,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'إصدار التطبيق الحالي: $_appVersion',
-            style: TextStyle(
-              fontSize: 12,
-              color: context.textSecondaryColor,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'جميع الحقوق محفوظة © 2026',
-            style: TextStyle(
-              fontSize: 10,
-              color: context.textSecondaryColor.withValues(alpha: 0.6),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

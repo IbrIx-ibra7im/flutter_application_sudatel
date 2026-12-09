@@ -1,7 +1,7 @@
 #define MyAppName "دليل المواقع"
 #define MyAppNameAr "دليل المواقع - إدارة الورش والحراسة وصيانة المولدات"
 #define MyAppVersion "1.2.0"
-#define MyAppPublisher "Sudatel Telecom Group"
+#define MyAppPublisher "دليل المواقع"
 #define MyAppExeName "SudatelWorkshopManager.exe"
 
 [Setup]
