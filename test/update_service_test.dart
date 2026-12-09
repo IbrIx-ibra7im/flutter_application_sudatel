@@ -173,8 +173,27 @@ void main() {
         'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases',
       );
       expect(
+        infoWithoutHtmlUrl.releaseTagUrl,
+        'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.3.0',
+      );
+      expect(
         infoWithoutHtmlUrl.downloadUrl,
         'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases',
+      );
+
+      final v120Info = UpdateService.parseReleaseData(
+        {
+          'tag_name': 'v1.2.0',
+          'name': 'دليل المواقع v1.2.0',
+          'body': '',
+          'html_url': 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
+          'assets': [],
+        },
+        currentVersion: '1.1.0',
+      );
+      expect(
+        v120Info.releaseTagUrl,
+        'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
       );
     });
   });
@@ -182,12 +201,12 @@ void main() {
   group('UpdateDialog Widget Tests', () {
     testWidgets('UpdateDialog displays all required elements in Arabic RTL', (WidgetTester tester) async {
       final updateInfo = AppUpdateInfo(
-        tagName: 'v1.1.0',
-        version: '1.1.0',
-        title: 'تحديث دليل المواقع v1.1.0',
+        tagName: 'v1.2.0',
+        version: '1.2.0',
+        title: 'تحديث دليل المواقع v1.2.0',
         releaseNotes: '• إضافة ميزات متطورة\n• إصلاح مشكلات المزامنة',
-        htmlUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.1.0',
-        downloadUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.1.0/app-release.apk',
+        htmlUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
+        downloadUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.2.0/app-release.apk',
         assetName: 'app-release.apk',
         fileSizeBytes: 88200981,
         currentVersion: '1.0.0',
@@ -203,10 +222,10 @@ void main() {
       );
 
       // التحقق من ظهور نصوص الواجهة
-      expect(find.text('🚀 يتوفر إصدار جديد للتطبيق'), findsOneWidget);
+      expect(find.text('يتوفر تحديث جديد لتطبيق دليل المواقع'), findsOneWidget);
       expect(find.text('v1.0.0'), findsOneWidget);
-      expect(find.text('v1.1.0'), findsOneWidget);
-      expect(find.text('فتح صفحة الإصدارات (Releases)'), findsOneWidget);
+      expect(find.text('v1.2.0'), findsOneWidget);
+      expect(find.text('فتح صفحة التحديث (v1.2.0)'), findsOneWidget);
       expect(find.text('تذكيري لاحقاً'), findsOneWidget);
       expect(find.textContaining('إضافة ميزات متطورة'), findsOneWidget);
     });

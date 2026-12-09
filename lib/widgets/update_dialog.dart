@@ -250,17 +250,16 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
       children: [
         // عنوان التحديث
         const Text(
-          '🚀 يتوفر إصدار جديد للتطبيق',
+          'يتوفر تحديث جديد لتطبيق دليل المواقع',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 20,
+            fontSize: 19,
             fontWeight: FontWeight.bold,
-            letterSpacing: 0.2,
           ),
         ),
         const SizedBox(height: 6),
         Text(
-          'يمكنك التحديث مباشرة والتمتع بأحدث الميزات والإصلاحات',
+          'يمكنك التحديث الآن للحصول على أحدث التحسينات والإصلاحات.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
@@ -376,7 +375,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                'سجل التغييرات والمميزات الجديدة:',
+                'تفاصيل التحديث:',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
@@ -467,14 +466,17 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
 
         const SizedBox(height: 8),
 
-        // زر الانتقال إلى صفحة الإصدارات الرسمية على GitHub
+        // زر الانتقال إلى صفحة الإصدار المحدد على GitHub
         SizedBox(
           height: 44,
           child: OutlinedButton.icon(
-            onPressed: () => UpdateService.openReleasesPage(context),
+            onPressed: () => UpdateService.openReleasesPage(
+              context,
+              url: widget.updateInfo.releaseTagUrl,
+            ),
             icon: Icon(Icons.open_in_new_rounded, size: 18, color: primaryColor),
             label: Text(
-              'فتح صفحة الإصدارات (Releases)',
+              'فتح صفحة التحديث (${widget.updateInfo.tagName})',
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
@@ -967,10 +969,13 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         SizedBox(
           height: 42,
           child: OutlinedButton.icon(
-            onPressed: () => UpdateService.openReleasesPage(context),
+            onPressed: () => UpdateService.openReleasesPage(
+              context,
+              url: widget.updateInfo.releaseTagUrl,
+            ),
             icon: Icon(Icons.open_in_new_rounded, size: 17, color: primaryColor),
             label: Text(
-              'فتح صفحة الإصدارات للتحميل اليدوي',
+              'فتح صفحة التحديث للتحميل اليدوي',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

@@ -142,6 +142,20 @@ class AppUpdateInfo {
     final name = (assetName ?? '').toLowerCase();
     return name.endsWith('.apk');
   }
+
+  /// رابط صفحة الإصدار المحدد عند توفر تحديث (مثل .../releases/tag/v1.2.0)
+  String get releaseTagUrl {
+    if (htmlUrl.isNotEmpty &&
+        htmlUrl.startsWith(
+          'https://github.com/${UpdateService.githubOwner}/${UpdateService.primaryRepo}/releases/tag/',
+        )) {
+      return htmlUrl;
+    }
+    if (tagName.isNotEmpty) {
+      return '${UpdateService.releasesUrl}/tag/$tagName';
+    }
+    return htmlUrl.isNotEmpty ? htmlUrl : UpdateService.releasesUrl;
+  }
 }
 
 /// خدمة متكاملة لإدارة وفحص وتنزيل تحديثات التطبيق تلقائياً من GitHub

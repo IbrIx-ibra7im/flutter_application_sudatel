@@ -493,7 +493,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'تحديثات التطبيق والتنزيل المباشر',
+                        'تحديثات دليل المواقع',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -502,7 +502,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'البحث عن آخر إصدار وتنزيل التحديثات المباشرة',
+                        'التحقق من وجود إصدار جديد وتنزيل التحديثات',
                         style: TextStyle(
                           fontSize: 12,
                           color: context.textSecondaryColor,
@@ -805,7 +805,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'نبذة عن البرنامج',
+                        'عن التطبيق',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -814,7 +814,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'دليل المواقع — إدارة الورش والحراسة وصيانة المولدات',
+                        'دليل المواقع',
                         style: TextStyle(
                           fontSize: 12,
                           color: context.textSecondaryColor,
@@ -827,109 +827,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const Divider(height: 24, thickness: 1),
             Text(
-              'نظام تقني متقدم صُمم خصيصاً لتنظيم وإدارة مواقع العمل الميدانية ومتابعة طواقم الحراسة وصيانة المولدات الكهربائية بأعلى كفاءة وسرعة، مع دعم التشغيل دون اتصال والمزامنة السحابية اللحظية.',
+              'تطبيق دليل المواقع لتنظيم ومتابعة المواقع والورش الميدانية وأرقام التواصل وجداول صيانة المولدات، مع حفظ البيانات محلياً ومزامنتها عبر السحابة.',
               style: TextStyle(
                 fontSize: 13,
                 height: 1.6,
                 color: context.textSecondaryColor,
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'أهم مميزات وركائز النظام:',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.bold,
-                color: context.textPrimaryColor,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _buildAboutFeatureItem(
-              icon: Icons.storefront_rounded,
-              title: 'دليل الورش والمواقع الميدانية',
-              desc:
-                  'بحث فوري وفلترة جغرافية للمناطق واستعراض سريع لكافة المواقع.',
-            ),
-            _buildAboutFeatureItem(
-              icon: Icons.shield_rounded,
-              title: 'إدارة الحراسة والاتصال المباشر',
-              desc:
-                  'بيانات كاملة للحراس مع إمكانية الاتصال الهاتفي والمراسلة النصية بلمسة واحدة.',
-            ),
-            _buildAboutFeatureItem(
-              icon: Icons.electric_bolt_rounded,
-              title: 'نظام صيانة المولدات الذكي',
-              desc:
-                  'حساب تلقائي لساعات التشغيل واستحقاق الزيوت والفلاتر وفق معيار الألوان الخمسة.',
-            ),
-            _buildAboutFeatureItem(
-              icon: Icons.compare_arrows_rounded,
-              title: 'مقارنة الزيارات وكشف التباين',
-              desc:
-                  'متابعة دقيقة لقراءات العداد السابقة ومقارنتها بالزيارة الحالية لكشف أي تباين في التشغيل.',
-            ),
-            _buildAboutFeatureItem(
-              icon: Icons.offline_bolt_rounded,
-              title: 'قاعدة بيانات محلية Offline-First',
-              desc:
-                  'حفظ وتخزين محلي فوري عبر Hive مع المزامنة التلقائية مع سيرفر Supabase.',
-            ),
-            _buildAboutFeatureItem(
-              icon: Icons.palette_rounded,
-              title: 'تخصيص كامل للمظهر والثيمات',
-              desc:
-                  'دعم الوضع الليلي الداكن والوضع الفاتح مع 8 لوحات ألوان راقية منتقاة.',
-            ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildAboutFeatureItem({
-    required IconData icon,
-    required String title,
-    required String desc,
-  }) {
-    final primary = Theme.of(context).primaryColor;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 16, color: primary),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: context.textPrimaryColor,
-                  ),
-                ),
-                Text(
-                  desc,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: context.textSecondaryColor,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
