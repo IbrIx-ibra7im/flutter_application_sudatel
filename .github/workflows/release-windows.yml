@@ -1,0 +1,78 @@
+name: Publish Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.0"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze and test
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build Windows application
+        run: flutter build windows --release
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Package distributables
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $bundle = 'build/windows/x64/runner/Release'
+          $executable = Join-Path $bundle 'SudatelWorkshopManager.exe'
+          if (!(Test-Path $executable)) {
+            throw "Windows release executable was not produced: $executable"
+          }
+
+          $staging = 'dist/SudatelWorkshopManager'
+          New-Item -ItemType Directory -Force -Path $staging | Out-Null
+          Copy-Item "$bundle\*" $staging -Recurse -Force
+          Copy-Item 'windows/runner/resources/app_icon.ico' $staging -Force
+
+          New-Item -ItemType Directory -Force -Path 'release' | Out-Null
+          $portableZip = "release/Sudatel_Workshop_Manager_v${version}_Portable.zip"
+          Compress-Archive -Path "$staging\*" -DestinationPath $portableZip -Force
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
+          $compiler = Join-Path $programFilesX86 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $compiler)) {
+            throw "Inno Setup compiler was not found: $compiler"
+          }
+          & $compiler 'installer/Sudatel_Setup.iss'
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release/Sudatel_Workshop_Manager_Setup_${{ github.ref_name }}.exe
+            release/Sudatel_Workshop_Manager_${{ github.ref_name }}_Portable.zip

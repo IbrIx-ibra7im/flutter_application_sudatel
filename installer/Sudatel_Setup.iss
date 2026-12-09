@@ -1,6 +1,6 @@
 #define MyAppName "دليل المواقع"
 #define MyAppNameAr "دليل المواقع - إدارة الورش والحراسة وصيانة المولدات"
-#define MyAppVersion "1.3.1"
+#define MyAppVersion "1.3.2"
 #define MyAppPublisher "دليل المواقع"
 #define MyAppExeName "SudatelWorkshopManager.exe"
 
@@ -14,7 +14,7 @@ DefaultDirName={autopf}\SudatelWorkshopManager
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 OutputDir=..\release
-OutputBaseFilename=Sudatel_Workshop_Manager_Setup_v1.3.1
+OutputBaseFilename=Sudatel_Workshop_Manager_Setup_v1.3.2
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 Compression=lzma2/max
 SolidCompression=yes
