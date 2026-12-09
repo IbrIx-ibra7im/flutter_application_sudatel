@@ -9,7 +9,6 @@ import '../services/cache_service.dart';
 import '../services/supabase_sync_service.dart';
 import '../services/smart_maintenance_service.dart';
 import 'detail_screen.dart';
-import 'welcome_screen.dart';
 import 'settings_screen.dart';
 import 'generator_maintenance_screen.dart';
 import 'control_panel_screen.dart';
@@ -379,16 +378,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             },
           ),
           foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'الرجوع لشاشة الترحيب',
-            onPressed: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (context) => const WelcomeScreen()),
-              );
-            },
-          ),
           actions: [
             IconButton(
               icon: const Icon(Icons.admin_panel_settings_rounded),

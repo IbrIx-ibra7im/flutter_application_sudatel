@@ -1,11 +1,23 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_application/main.dart';
+import 'package:flutter_application/screens/main_screen.dart';
 
 void main() {
-  setUp(() {
+  late Directory tempHiveDir;
+
+  setUp(() async {
+    tempHiveDir = await Directory.systemTemp.createTemp('hive_widget_test_');
+    Hive.init(tempHiveDir.path);
+    await Hive.openBox('workshops_box');
+    await Hive.openBox('app_settings_box');
+    await Hive.openBox('technician_guides_box');
+    await Hive.openBox('archive_bag_box');
+
     // Mock platform channel values for testing
     SharedPreferences.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
@@ -17,7 +29,14 @@ void main() {
     );
   });
 
-  testWidgets('App starts and shows dashboard title smoke test', (WidgetTester tester) async {
+  tearDown(() async {
+    await Hive.close();
+    if (await tempHiveDir.exists()) {
+      await tempHiveDir.delete(recursive: true);
+    }
+  });
+
+  testWidgets('App starts on SplashScreen and navigates directly to MainScreen', (WidgetTester tester) async {
     // Build our app and trigger a frame.
     await tester.pumpWidget(const MyApp());
 
@@ -27,8 +46,14 @@ void main() {
     // Verify that the loading indicator is present initially
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    // Pump the 3-second delay timer to let it navigate and settle
+    // Pump past the 3-second splash delay and route transition to MainScreen
     await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(MainScreen), findsOneWidget);
+
+    // Unmount widget tree so periodic timers in HomeScreen are disposed cleanly
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
   });
 }
