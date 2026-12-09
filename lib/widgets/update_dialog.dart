@@ -481,9 +481,9 @@ class _UpdateDialogState extends State<UpdateDialog>
           height: 48,
           child: ElevatedButton.icon(
             onPressed: kIsWeb
-                ? () async => UpdateService.openReleasesPage(
+                ? () async => UpdateService.openDownloadUrl(
                     context,
-                    url: widget.updateInfo.htmlUrl,
+                    url: widget.updateInfo.downloadUrl,
                   )
                 : _startDownload,
             icon: const Icon(
@@ -493,7 +493,7 @@ class _UpdateDialogState extends State<UpdateDialog>
             ),
             label: Text(
               kIsWeb
-                  ? 'فتح صفحة الإصدارات على GitHub'
+                  ? 'تنزيل التحديث مباشرة من GitHub'
                   : _isWindows
                   ? 'تنزيل التحديث وتثبيته الآن'
                   : 'تنزيل تحديث APK وتثبيته',

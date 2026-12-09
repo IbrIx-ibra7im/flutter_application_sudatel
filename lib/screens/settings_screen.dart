@@ -13,7 +13,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _whatsappMsgController = TextEditingController();
-  String _appVersion = '1.2.0';
+  String _appVersion = '1.3.1';
   bool _isCheckingUpdate = false;
 
   @override

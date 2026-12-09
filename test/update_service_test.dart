@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_application/services/update_service.dart';
@@ -195,6 +199,155 @@ void main() {
         v120Info.releaseTagUrl,
         'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
       );
+    });
+  });
+
+  group('fetchLatestRelease', () {
+    test('reports unavailable when repositories have no published releases', () async {
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/releases/latest')) {
+          return http.Response('', 404);
+        }
+        return http.Response('[]', 200);
+      });
+
+      await expectLater(
+        UpdateService.fetchLatestRelease(client: client),
+        throwsA(isA<NoPublishedReleaseException>()),
+      );
+      client.close();
+    });
+
+    test('returns an up-to-date release when its version matches the app', () async {
+      final client = MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'tag_name': 'v1.0.0',
+            'name': 'Release 1.0.0',
+            'assets': [
+              {
+                'name': 'setup.exe',
+                'size': 100,
+                'browser_download_url': 'https://example.com/setup.exe',
+              },
+            ],
+          }),
+          200,
+        ),
+      );
+
+      final info = await UpdateService.fetchLatestRelease(client: client);
+      client.close();
+
+      expect(info.hasUpdate, isFalse);
+      expect(info.currentVersion, '1.0.0');
+    });
+
+    test('marks a newer release available for download', () async {
+      final client = MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'tag_name': 'v1.1.0',
+            'name': 'Release 1.1.0',
+            'assets': [
+              {
+                'name': 'setup.exe',
+                'size': 100,
+                'browser_download_url': 'https://example.com/setup.exe',
+              },
+            ],
+          }),
+          200,
+        ),
+      );
+
+      final info = await UpdateService.fetchLatestRelease(client: client);
+      client.close();
+
+      expect(info.hasUpdate, isTrue);
+      expect(info.downloadUrl, 'https://example.com/setup.exe');
+    });
+  });
+
+  group('manual update check messages', () {
+    testWidgets('shows update unavailable when GitHub has no releases', (
+      tester,
+    ) async {
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/releases/latest')) {
+          return http.Response('', 404);
+        }
+        return http.Response('[]', 200);
+      });
+      late BuildContext context;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (buildContext) {
+                context = buildContext;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+
+      await UpdateService.checkAndPromptUpdate(
+        context,
+        isManual: true,
+        client: client,
+      );
+      await tester.pump();
+
+      expect(
+        find.text('التحديث غير متوفر حالياً؛ لم يُنشر إصدار في مستودع GitHub.'),
+        findsOneWidget,
+      );
+      client.close();
+    });
+
+    testWidgets('shows up-to-date status when the release matches the app', (
+      tester,
+    ) async {
+      final client = MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'tag_name': 'v1.0.0',
+            'name': 'Release 1.0.0',
+            'assets': [],
+          }),
+          200,
+        ),
+      );
+      late BuildContext context;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (buildContext) {
+                context = buildContext;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+
+      await UpdateService.checkAndPromptUpdate(
+        context,
+        isManual: true,
+        client: client,
+      );
+      await tester.pump();
+
+      expect(
+        find.text('التطبيق محدث إلى آخر إصدار (v1.0.0).'),
+        findsOneWidget,
+      );
+      client.close();
     });
   });
 

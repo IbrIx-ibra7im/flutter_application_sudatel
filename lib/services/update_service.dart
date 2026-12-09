@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -161,6 +162,10 @@ class AppUpdateInfo {
   }
 }
 
+class NoPublishedReleaseException implements Exception {
+  const NoPublishedReleaseException();
+}
+
 /// خدمة متكاملة لإدارة وفحص وتنزيل تحديثات التطبيق تلقائياً من GitHub
 class UpdateService {
   // المستودع الرسمي الرئيسي والمستودعات البديلة
@@ -300,77 +305,83 @@ class UpdateService {
   }
 
   /// الاتصال بـ GitHub API وجلب بيانات آخر إصدار متوفر
-  static Future<AppUpdateInfo> fetchLatestRelease({String? customToken}) async {
+  static Future<AppUpdateInfo> fetchLatestRelease({
+    String? customToken,
+    http.Client? client,
+  }) async {
     final packageInfo = await PackageInfo.fromPlatform();
     final currentVersion = packageInfo.version.trim();
     final token = customToken ?? await getGithubToken();
 
     Map<String, dynamic>? latestReleaseData;
     String matchedRepo = primaryRepo;
-
-    final client = HttpClient();
-    client.userAgent = _userAgent;
-    client.connectionTimeout = const Duration(seconds: 12);
+    final apiClient = client ?? http.Client();
+    final ownsClient = client == null;
+    final headers = <String, String>{
+      'Accept': 'application/vnd.github+json',
+      'User-Agent': _userAgent,
+      if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
 
     try {
-      // محاولة جلب أحدث إصدار من المستودعات المتاحة بالترتيب
       for (final repo in githubRepos) {
-        final url =
-            'https://api.github.com/repos/$githubOwner/$repo/releases/latest';
-        try {
-          final request = await client.getUrl(Uri.parse(url));
-          request.headers.set('Accept', 'application/vnd.github.v3+json');
-          request.headers.set('User-Agent', _userAgent);
-          if (token.isNotEmpty) {
-            request.headers.set('Authorization', 'Bearer $token');
-          }
+        final latestUri = Uri.https(
+          'api.github.com',
+          '/repos/$githubOwner/$repo/releases/latest',
+        );
+        final response = await apiClient
+            .get(latestUri, headers: headers)
+            .timeout(const Duration(seconds: 12));
 
-          final response = await request.close();
-          if (response.statusCode == 200) {
-            final body = await utf8.decodeStream(response);
-            final decoded = jsonDecode(body);
-            if (decoded is Map<String, dynamic> &&
-                decoded['tag_name'] != null) {
-              latestReleaseData = decoded;
-              matchedRepo = repo;
-              break;
-            }
-          } else if (response.statusCode == 404) {
-            // محاولة جلب أول إصدار من قائمة الإصدارات إذا لم يكن هناك "latest"
-            final listReq = await client.getUrl(
-              Uri.parse(
-                'https://api.github.com/repos/$githubOwner/$repo/releases',
-              ),
-            );
-            listReq.headers.set('Accept', 'application/vnd.github.v3+json');
-            listReq.headers.set('User-Agent', _userAgent);
-            if (token.isNotEmpty) {
-              listReq.headers.set('Authorization', 'Bearer $token');
-            }
-
-            final listResp = await listReq.close();
-            if (listResp.statusCode == 200) {
-              final listBody = await utf8.decodeStream(listResp);
-              final listDecoded = jsonDecode(listBody);
-              if (listDecoded is List && listDecoded.isNotEmpty) {
-                latestReleaseData = listDecoded.first as Map<String, dynamic>;
-                matchedRepo = repo;
-                break;
-              }
-            }
+        if (response.statusCode == 200) {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic> &&
+              decoded['tag_name'] != null) {
+            latestReleaseData = decoded;
+            matchedRepo = repo;
+            break;
           }
-        } catch (e) {
-          debugPrint('تعذر جلب التحديث من $repo: $e');
+          continue;
+        }
+
+        if (response.statusCode != 404) {
+          throw HttpException(
+            'GitHub API returned status ${response.statusCode}.',
+            uri: latestUri,
+          );
+        }
+
+        final releasesUri = Uri.https(
+          'api.github.com',
+          '/repos/$githubOwner/$repo/releases',
+        );
+        final releasesResponse = await apiClient
+            .get(releasesUri, headers: headers)
+            .timeout(const Duration(seconds: 12));
+
+        if (releasesResponse.statusCode == 404) {
+          continue;
+        }
+        if (releasesResponse.statusCode != 200) {
+          throw HttpException(
+            'GitHub API returned status ${releasesResponse.statusCode}.',
+            uri: releasesUri,
+          );
+        }
+
+        final releases = jsonDecode(releasesResponse.body);
+        if (releases is List && releases.isNotEmpty && releases.first is Map) {
+          latestReleaseData = Map<String, dynamic>.from(releases.first as Map);
+          matchedRepo = repo;
+          break;
         }
       }
     } finally {
-      client.close();
+      if (ownsClient) apiClient.close();
     }
 
     if (latestReleaseData == null) {
-      throw Exception(
-        'لم يتم العثور على أي إصدار منشور (Release) في مستودع GitHub.',
-      );
+      throw const NoPublishedReleaseException();
     }
 
     return parseReleaseData(
@@ -497,14 +508,30 @@ class UpdateService {
   static Future<bool> openReleasesPage(
     BuildContext context, {
     String? url,
+  }) => _openExternalUrl(
+    context,
+    url?.trim().isNotEmpty == true ? url!.trim() : releasesUrl,
+    description: 'صفحة التحديثات',
+  );
+
+  static Future<bool> openDownloadUrl(
+    BuildContext context, {
+    required String url,
+  }) => _openExternalUrl(
+    context,
+    url.trim(),
+    description: 'رابط تنزيل التحديث',
+  );
+
+  static Future<bool> _openExternalUrl(
+    BuildContext context,
+    String target, {
+    required String description,
   }) async {
-    final target = (url != null && url.trim().isNotEmpty)
-        ? url.trim()
-        : releasesUrl;
     final uri = Uri.tryParse(target);
     if (uri == null || !['http', 'https'].contains(uri.scheme)) {
       if (context.mounted) {
-        _showSnackBar(context, 'رابط صفحة التحديثات غير صالح.', isError: true);
+        _showSnackBar(context, '$description غير صالح.', isError: true);
       }
       return false;
     }
@@ -517,7 +544,7 @@ class UpdateService {
       if (!launched && context.mounted) {
         _showSnackBar(
           context,
-          'تعذر فتح صفحة التحديثات في المتصفح.',
+          'تعذر فتح $description في المتصفح.',
           isError: true,
         );
       }
@@ -526,7 +553,7 @@ class UpdateService {
       if (context.mounted) {
         _showSnackBar(
           context,
-          'حدث خطأ أثناء فتح صفحة التحديثات: $e',
+          'حدث خطأ أثناء فتح $description: $e',
           isError: true,
         );
       }
@@ -538,17 +565,27 @@ class UpdateService {
   static Future<void> checkAndPromptUpdate(
     BuildContext context, {
     bool isManual = false,
+    http.Client? client,
   }) async {
     if (!isManual && !autoCheckEnabledNotifier.value) {
       return;
     }
 
     try {
-      final info = await fetchLatestRelease();
+      final info = await fetchLatestRelease(client: client);
 
       if (!context.mounted) return;
 
       if (info.hasUpdate) {
+        if (info.assetName == null || info.downloadUrl == info.htmlUrl) {
+          _showSnackBar(
+            context,
+            'يتوفر إصدار أحدث، لكن ملف التحديث غير مرفق في المستودع.',
+            isError: true,
+          );
+          return;
+        }
+
         // إظهار نافذة التحديث المنبثقة التفاعلية
         await showDialog(
           context: context,
@@ -559,10 +596,17 @@ class UpdateService {
         if (isManual) {
           _showSnackBar(
             context,
-            'أنت تستخدم أحدث إصدار من التطبيق (v${info.currentVersion}).',
+            'التطبيق محدث إلى آخر إصدار (v${info.currentVersion}).',
             isSuccess: true,
           );
         }
+      }
+    } on NoPublishedReleaseException {
+      if (isManual && context.mounted) {
+        _showSnackBar(
+          context,
+          'التحديث غير متوفر حالياً؛ لم يُنشر إصدار في مستودع GitHub.',
+        );
       }
     } on SocketException {
       if (isManual && context.mounted) {
