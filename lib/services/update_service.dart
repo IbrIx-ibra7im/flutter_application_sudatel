@@ -8,6 +8,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../widgets/update_dialog.dart';
 
 /// حالات عملية التحديث والتنزيل
@@ -148,6 +149,9 @@ class UpdateService {
   // المستودع الرسمي الرئيسي والمستودعات البديلة
   static const String githubOwner = 'IbrIx-ibra7im';
   static const String primaryRepo = 'flutter_application_sudatel';
+  static const String releasesUrl =
+      'https://github.com/$githubOwner/$primaryRepo/releases';
+  static const String _userAgent = 'DaleelAlMawaqi-Updater';
   static const List<String> githubRepos = [
     primaryRepo,
     'dawami-sd',
@@ -294,7 +298,7 @@ class UpdateService {
     String matchedRepo = primaryRepo;
 
     final client = HttpClient();
-    client.userAgent = 'Sudatel-Dawami-Updater';
+    client.userAgent = _userAgent;
     client.connectionTimeout = const Duration(seconds: 12);
 
     try {
@@ -304,7 +308,7 @@ class UpdateService {
         try {
           final request = await client.getUrl(Uri.parse(url));
           request.headers.set('Accept', 'application/vnd.github.v3+json');
-          request.headers.set('User-Agent', 'Sudatel-Dawami-Updater');
+          request.headers.set('User-Agent', _userAgent);
           if (token.isNotEmpty) {
             request.headers.set('Authorization', 'Bearer $token');
           }
@@ -322,7 +326,7 @@ class UpdateService {
             // محاولة جلب أول إصدار من قائمة الإصدارات إذا لم يكن هناك "latest"
             final listReq = await client.getUrl(Uri.parse('https://api.github.com/repos/$githubOwner/$repo/releases'));
             listReq.headers.set('Accept', 'application/vnd.github.v3+json');
-            listReq.headers.set('User-Agent', 'Sudatel-Dawami-Updater');
+            listReq.headers.set('User-Agent', _userAgent);
             if (token.isNotEmpty) {
               listReq.headers.set('Authorization', 'Bearer $token');
             }
@@ -366,7 +370,6 @@ class UpdateService {
     bool? isAndroidOverride,
   }) {
     final curVer = (currentVersion ?? '1.0.0').trim();
-    final repo = matchedRepo ?? primaryRepo;
     final String tagName = (data['tag_name'] ?? '').toString().trim();
     final String releaseName = (data['name'] ?? tagName).toString().trim();
     final String body = (data['body'] ?? '').toString().trim();
@@ -441,11 +444,9 @@ class UpdateService {
       }
     }
 
-    // إذا لم يتوفر أي مرفق نضع رابط الإصدار
+    // إذا لم يتوفر أي مرفق نضع رابط صفحة الإصدارات الرسمية
     if (downloadUrl.isEmpty) {
-      downloadUrl = htmlUrl.isNotEmpty
-          ? htmlUrl
-          : 'https://github.com/$githubOwner/$repo/releases';
+      downloadUrl = htmlUrl.isNotEmpty ? htmlUrl : releasesUrl;
     }
 
     final version = cleanVersion(tagName);
@@ -456,9 +457,7 @@ class UpdateService {
       version: version,
       title: releaseName.isNotEmpty ? releaseName : 'إصدار $version',
       releaseNotes: body,
-      htmlUrl: htmlUrl.isNotEmpty
-          ? htmlUrl
-          : 'https://github.com/$githubOwner/$repo/releases',
+      htmlUrl: htmlUrl.isNotEmpty ? htmlUrl : releasesUrl,
       downloadUrl: downloadUrl,
       assetApiUrl: assetApiUrl,
       assetName: assetName,
@@ -468,6 +467,51 @@ class UpdateService {
       hasUpdate: hasUpdate,
       expectedSha256: expectedSha256,
     );
+  }
+
+  /// فتح صفحة الإصدارات الرسمية للتطبيق على GitHub في المتصفح
+  static Future<bool> openReleasesPage(
+    BuildContext context, {
+    String? url,
+  }) async {
+    final target = (url != null && url.trim().isNotEmpty)
+        ? url.trim()
+        : releasesUrl;
+    final uri = Uri.tryParse(target);
+    if (uri == null || !['http', 'https'].contains(uri.scheme)) {
+      if (context.mounted) {
+        _showSnackBar(
+          context,
+          'رابط صفحة التحديثات غير صالح.',
+          isError: true,
+        );
+      }
+      return false;
+    }
+
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        _showSnackBar(
+          context,
+          'تعذر فتح صفحة التحديثات في المتصفح.',
+          isError: true,
+        );
+      }
+      return launched;
+    } catch (e) {
+      if (context.mounted) {
+        _showSnackBar(
+          context,
+          'حدث خطأ أثناء فتح صفحة التحديثات: $e',
+          isError: true,
+        );
+      }
+      return false;
+    }
   }
 
   /// الدالة الرئيسية للتحقق وتنبيه المستخدم
@@ -605,8 +649,8 @@ class UpdateDownloader {
 
       final fileName = updateInfo.assetName ??
           (Platform.isWindows
-              ? 'Sudatel_Update_${updateInfo.version}.exe'
-              : 'Sudatel_Update_${updateInfo.version}.apk');
+              ? 'Daleel_AlMawaqi_Update_${updateInfo.version}.exe'
+              : 'Daleel_AlMawaqi_Update_${updateInfo.version}.apk');
       _targetFile = File('${updateDir.path}${Platform.pathSeparator}$fileName');
 
       // إذا كان الملف موجوداً ومطابقاً للحجم ومطابقاً للـ SHA-256، نتأكد منه مباشرة
@@ -630,7 +674,7 @@ class UpdateDownloader {
       }
 
       _httpClient = HttpClient();
-      _httpClient!.userAgent = 'Sudatel-Dawami-Updater';
+      _httpClient!.userAgent = UpdateService._userAgent;
       _httpClient!.connectionTimeout = const Duration(seconds: 15);
 
       // تحديد رابط التنزيل: إذا وجد assetApiUrl مع token نستخدمه، أو browser_download_url
@@ -646,7 +690,7 @@ class UpdateDownloader {
       while (redirectCount < 5) {
         final uri = Uri.parse(currentUrl);
         final request = await _httpClient!.getUrl(uri);
-        request.headers.set('User-Agent', 'Sudatel-Dawami-Updater');
+        request.headers.set('User-Agent', UpdateService._userAgent);
 
         // إذا كان الطلب موجهاً إلى api.github.com نرسل Accept و Authorization
         if (uri.host.contains('github.com') && !uri.host.contains('objects.githubusercontent.com')) {

@@ -134,9 +134,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                 child: ValueListenableBuilder<DownloadProgress>(
                   valueListenable: _downloader.progressNotifier,
                   builder: (context, progress, _) {
-                    return AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      child: _buildContentByStatus(context, progress, isDark, primaryColor),
+                    return SingleChildScrollView(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        child: _buildContentByStatus(context, progress, isDark, primaryColor),
+                      ),
                     );
                   },
                 ),
@@ -465,6 +467,31 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
 
         const SizedBox(height: 8),
 
+        // زر الانتقال إلى صفحة الإصدارات الرسمية على GitHub
+        SizedBox(
+          height: 44,
+          child: OutlinedButton.icon(
+            onPressed: () => UpdateService.openReleasesPage(context),
+            icon: Icon(Icons.open_in_new_rounded, size: 18, color: primaryColor),
+            label: Text(
+              'فتح صفحة الإصدارات (Releases)',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: primaryColor,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: primaryColor.withValues(alpha: 0.45)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 6),
+
         // زر الإلغاء / لاحقاً
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -505,7 +532,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         ),
         const SizedBox(height: 6),
         Text(
-          'يتم جلب ملف التحديث مباشرة من GitHub Releases',
+          'يتم جلب ملف التحديث مباشرة من صفحة الإصدارات الرسمية',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
@@ -824,7 +851,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         ),
         const SizedBox(height: 8),
         Text(
-          'تم بدء تثبيت التحديث بنجاح. شكراً لاستخدامك تطبيق دوامي.',
+          'تم بدء تثبيت التحديث بنجاح. شكراً لاستخدامك تطبيق دليل المواقع.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
@@ -903,7 +930,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
 
         const SizedBox(height: 20),
 
-        // أزرار إعادة المحاولة والإغلاق
+        // أزرار إعادة المحاولة والانتقال لصفحة الإصدارات والإغلاق
         Row(
           children: [
             Expanded(
@@ -935,6 +962,26 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 42,
+          child: OutlinedButton.icon(
+            onPressed: () => UpdateService.openReleasesPage(context),
+            icon: Icon(Icons.open_in_new_rounded, size: 17, color: primaryColor),
+            label: Text(
+              'فتح صفحة الإصدارات للتحميل اليدوي',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: primaryColor,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: primaryColor.withValues(alpha: 0.45)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
         ),
       ],
     );

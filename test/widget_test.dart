@@ -9,7 +9,7 @@ void main() {
     // Mock platform channel values for testing
     SharedPreferences.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
-      appName: 'نظام إدارة الورش والحراسة',
+      appName: 'دليل المواقع',
       packageName: 'com.example.flutter_application',
       version: '1.2.0',
       buildNumber: '3',
@@ -22,7 +22,7 @@ void main() {
     await tester.pumpWidget(const MyApp());
 
     // Verify that the title of the app is present on the Splash Screen.
-    expect(find.text('نظام إدارة الورش والحراسة'), findsOneWidget);
+    expect(find.text('دليل المواقع'), findsOneWidget);
 
     // Verify that the loading indicator is present initially
     expect(find.byType(CircularProgressIndicator), findsOneWidget);

@@ -612,7 +612,7 @@ class DetailScreen extends StatelessWidget {
     }
 
     buffer.writeln();
-    buffer.writeln('📱 تمت المشاركة من *نظام إدارة الورش والحراسة*');
+    buffer.writeln('📱 تمت المشاركة من *دليل المواقع*');
 
     SharePlus.instance.share(
       ShareParams(

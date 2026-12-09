@@ -1,9 +1,9 @@
 <div align="center">
 
-  <img src="assets/app_icon.png" alt="شعار تطبيق دوامي" width="130" style="border-radius: 26px; box-shadow: 0 8px 24px rgba(0,0,0,0.15);" />
+  <img src="assets/app_icon.png" alt="شعار تطبيق دليل المواقع" width="130" style="border-radius: 26px; box-shadow: 0 8px 24px rgba(0,0,0,0.15);" />
 
-  # 📱 تطبيق دوامي (Dawami)
-  ### نظام إدارة الورش والحراسة وصيانة المولدات — Sudatel Telecom Group
+  # 📱 تطبيق دليل المواقع
+  ### إدارة الورش والحراسة وصيانة المولدات — Sudatel Telecom Group
 
   <p align="center">
     <b>منظومة ميدانية متكاملة لإدارة الورش الميدانية، متابعة صيانة المولدات، استعراض الأدلة الفنية، ومزامنة البيانات سحابياً ومحلياً مع دعم التحديثات التلقائية عبر GitHub.</b>
@@ -11,8 +11,8 @@
 
   <!-- شارات الحالة والتقنيات -->
   <p align="center">
-    <a href="https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v1.1.0-0284C7?style=for-the-badge&logo=github" alt="Latest Release" />
+    <a href="https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases">
+      <img src="https://img.shields.io/badge/Release-v1.2.0-0284C7?style=for-the-badge&logo=github" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter" alt="Flutter" />
     <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20Windows-3DDC84?style=for-the-badge&logo=android" alt="Platforms" />
@@ -26,12 +26,12 @@
   <table>
     <tr>
       <td align="center">
-        <a href="https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/latest">
+        <a href="https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases">
           <img src="https://img.shields.io/badge/تحميل_تطبيق_الأندرويد_(APK)-تنزيل_مباشر-0284C7?style=for-the-badge&logo=android&logoColor=white" height="42" alt="تحميل APK" />
         </a>
       </td>
       <td align="center">
-        <a href="https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/latest">
+        <a href="https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases">
           <img src="https://img.shields.io/badge/تحميل_نسخة_الويندوز_(Setup)-تنزيل_للكمبيوتر-0078D4?style=for-the-badge&logo=windows&logoColor=white" height="42" alt="تحميل Windows" />
         </a>
       </td>
@@ -60,7 +60,7 @@
 
 ## 🌟 نظرة عامة
 
-تم تصميم وتطوير تطبيق **دوامي (Dawami)** لتلبية الاحتياجات التشغيلية والميدانية لفرق الصيانة والإشراف في مجموعة **سوداتل للاتصالات**. يدمج التطبيق بين إدارة بيانات الورش ومراكز التشغيل، والمراقبة الذكية لدورات صيانة المولدات الكهربائية، واستعراض مخططات الـ PLC وملفات التحكم (DSE) دون الحاجة للاتصال الدائم بالإنترنت.
+تم تصميم وتطوير تطبيق **دليل المواقع** لتلبية الاحتياجات التشغيلية والميدانية لفرق الصيانة والإشراف في مجموعة **سوداتل للاتصالات**. يدمج التطبيق بين إدارة بيانات الورش ومراكز التشغيل، والمراقبة الذكية لدورات صيانة المولدات الكهربائية، واستعراض مخططات الـ PLC وملفات التحكم (DSE) دون الحاجة للاتصال الدائم بالإنترنت.
 
 ---
 
@@ -68,8 +68,8 @@
 
 | المنصة | نوع الملف | رابط التحميل |
 | :--- | :--- | :--- |
-| **Android (الهواتف والأجهزة اللوحية)** | حزمة تثبيت `app-release.apk` | [**تحميل ملف APK المباشر 📲**](https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/latest) |
-| **Windows Desktop (الحواسيب الشخصية)** | مثبت النظام `Setup.exe` | [**تحميل مثبت الويندوز 💻**](https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/latest) |
+| **Android (الهواتف والأجهزة اللوحية)** | حزمة تثبيت `app-release.apk` | [**تحميل ملف APK المباشر 📲**](https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases) |
+| **Windows Desktop (الحواسيب الشخصية)** | مثبت النظام `Setup.exe` | [**تحميل مثبت الويندوز 💻**](https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases) |
 | **GitHub Releases** | صفحة أحدث الإصدارات والمرفقات | [**استعراض صفحة الإصدارات الرسمية 🚀**](https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases) |
 
 ---
@@ -142,7 +142,7 @@
 GET https://api.github.com/repos/IbrIx-ibra7im/flutter_application_sudatel/releases/latest
 ```
 - يقوم التطبيق بقراءة أحدث `tag_name` ومقارنته دلالياً (Semantic Versioning) مع الإصدار المثبت على الجهاز.
-- في حال توفر إصدار أحدث، تُعرض نافذة [`UpdateDialog`](lib/widgets/update_dialog.dart) المزودة بملخص التحديثات وميزات الإصدار وزر التحميل المباشر للـ APK.
+- في حال توفر إصدار أحدث، تُعرض نافذة [`UpdateDialog`](lib/widgets/update_dialog.dart) المزودة بملخص التحديثات والتنزيل والتثبيت المباشر داخل التطبيق (للويندوز والأندرويد) مع التحقق من بصمة `SHA-256`، بالإضافة إلى زر الانتقال المباشر إلى صفحة [الإصدارات الرسمية](https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases).
 
 ---
 

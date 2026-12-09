@@ -493,7 +493,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'تحديثات التطبيق (GitHub)',
+                        'تحديثات التطبيق والتنزيل المباشر',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -582,7 +582,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'فحص الإصدارات الجديدة على GitHub تلقائياً عند فتح التطبيق',
+                            'فحص الإصدارات الجديدة تلقائياً عند فتح التطبيق',
                             style: TextStyle(
                               fontSize: 12,
                               color: context.textSecondaryColor,
@@ -635,6 +635,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   elevation: 0,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton.icon(
+                onPressed: () => UpdateService.openReleasesPage(context),
+                icon: Icon(Icons.open_in_new_rounded, size: 18, color: primary),
+                label: Text(
+                  'الانتقال إلى صفحة الإصدارات (Releases)',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: primary,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: primary.withValues(alpha: 0.45)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -791,7 +814,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'المنظومة الذكية لإدارة الورش والحراسة وصيانة المولدات',
+                        'دليل المواقع — إدارة الورش والحراسة وصيانة المولدات',
                         style: TextStyle(
                           fontSize: 12,
                           color: context.textSecondaryColor,

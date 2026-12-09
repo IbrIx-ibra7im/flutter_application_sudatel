@@ -1,5 +1,5 @@
-#define MyAppName "Sudatel Workshop & Generator System"
-#define MyAppNameAr "نظام إدارة الورش والحراسة وصيانة المولدات"
+#define MyAppName "دليل المواقع"
+#define MyAppNameAr "دليل المواقع - إدارة الورش والحراسة وصيانة المولدات"
 #define MyAppVersion "1.2.0"
 #define MyAppPublisher "Sudatel Telecom Group"
 #define MyAppExeName "SudatelWorkshopManager.exe"

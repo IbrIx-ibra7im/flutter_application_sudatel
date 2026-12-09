@@ -91,7 +91,7 @@ class WelcomeScreen extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'النظام الميداني المعتمد • إدارة الورش',
+                                'دليل المواقع • إدارة الورش وصيانة المولدات',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -134,7 +134,7 @@ class WelcomeScreen extends StatelessWidget {
 
                         // العنوان الرئيسي
                         Text(
-                          'مرحباً بك في نظام إدارة الورش والحراسة',
+                          'مرحباً بك في دليل المواقع',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 22,
@@ -283,7 +283,7 @@ class WelcomeScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'نظام إدارة الورش والحراسة • الإصدار الذكي',
+                              'دليل المواقع • إدارة الورش وصيانة المولدات',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w500,

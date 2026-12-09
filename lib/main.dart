@@ -37,7 +37,7 @@ class MyApp extends StatelessWidget {
           valueListenable: ThemeService.primaryColorNotifier,
           builder: (context, primaryColor, _) {
             return MaterialApp(
-              title: 'نظام إدارة الورش والحراسة',
+              title: 'دليل المواقع',
               debugShowCheckedModeBanner: false,
 
               // إعدادات اللغة العربية للنظام بالكامل

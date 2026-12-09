@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "Sudatel Telecom Group" "\0"
-            VALUE "FileDescription", "Sudatel Generator & Workshop Management System" "\0"
+            VALUE "FileDescription", "دليل المواقع - إدارة الورش والحراسة وصيانة المولدات" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "SudatelWorkshopManager" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Sudatel Telecom Group. All rights reserved." "\0"
             VALUE "OriginalFilename", "SudatelWorkshopManager.exe" "\0"
-            VALUE "ProductName", "Sudatel Generator & Workshop Management System" "\0"
+            VALUE "ProductName", "دليل المواقع" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

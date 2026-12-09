@@ -358,7 +358,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         backgroundColor: context.scaffoldBgColor,
         appBar: AppBar(
           title: const Text(
-            'نظام إدارة الورش والحراسة',
+            'دليل المواقع',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
           ),
           centerTitle: true,

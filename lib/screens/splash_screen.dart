@@ -48,34 +48,46 @@ class _SplashScreenState extends State<SplashScreen> {
             children: [
               const Spacer(flex: 2),
 
-              // شعار مضيء ومجسم دائري
+              // شعار التطبيق داخل إطار دائري أنيق
               Container(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: onPrimary.withValues(alpha: 0.1),
+                  color: Colors.white,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: onPrimary.withValues(alpha: 0.25),
+                    color: onPrimary.withValues(alpha: 0.35),
                     width: 3,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
+                      color: Colors.black.withValues(alpha: 0.14),
                       blurRadius: 20,
-                      spreadRadius: 5,
+                      spreadRadius: 4,
                     ),
                   ],
                 ),
-                child: Icon(Icons.storefront, color: onPrimary, size: 72),
+                child: ClipOval(
+                  child: Image.asset(
+                    'lib/assets/images/app_icon.png',
+                    width: 84,
+                    height: 84,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) => Icon(
+                      Icons.location_on_rounded,
+                      color: primary,
+                      size: 72,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 24),
 
               // اسم التطبيق بالكامل
               Text(
-                'نظام إدارة الورش والحراسة',
+                'دليل المواقع',
                 style: TextStyle(
                   color: onPrimary,
-                  fontSize: 24,
+                  fontSize: 26,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.5,
                 ),
@@ -85,9 +97,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
               // وصف فرعي
               Text(
-                'دليلك الشامل لإدارة الورش وجهات الاتصال',
+                'إدارة الورش والحراسة وصيانة المولدات',
                 style: TextStyle(
-                  color: onPrimary.withValues(alpha: 0.7),
+                  color: onPrimary.withValues(alpha: 0.8),
                   fontSize: 14,
                 ),
                 textAlign: TextAlign.center,

@@ -9,7 +9,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
-      appName: 'Sudatel App',
+      appName: 'دليل المواقع',
       packageName: 'com.sudatel.app',
       version: '1.0.0',
       buildNumber: '1',
@@ -150,6 +150,33 @@ void main() {
       expect(updateInfo.isAndroidAsset, isTrue);
       expect(updateInfo.isWindowsAsset, isFalse);
     });
+
+    test('releasesUrl and fallback htmlUrl point to official /releases page', () {
+      expect(
+        UpdateService.releasesUrl,
+        'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases',
+      );
+
+      final infoWithoutHtmlUrl = UpdateService.parseReleaseData(
+        {
+          'tag_name': 'v1.3.0',
+          'name': 'دليل المواقع v1.3.0',
+          'body': '',
+          'html_url': '',
+          'assets': [],
+        },
+        currentVersion: '1.2.0',
+      );
+
+      expect(
+        infoWithoutHtmlUrl.htmlUrl,
+        'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases',
+      );
+      expect(
+        infoWithoutHtmlUrl.downloadUrl,
+        'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases',
+      );
+    });
   });
 
   group('UpdateDialog Widget Tests', () {
@@ -157,7 +184,7 @@ void main() {
       final updateInfo = AppUpdateInfo(
         tagName: 'v1.1.0',
         version: '1.1.0',
-        title: 'تحديث سوداتل v1.1.0',
+        title: 'تحديث دليل المواقع v1.1.0',
         releaseNotes: '• إضافة ميزات متطورة\n• إصلاح مشكلات المزامنة',
         htmlUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.1.0',
         downloadUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.1.0/app-release.apk',
@@ -179,6 +206,7 @@ void main() {
       expect(find.text('🚀 يتوفر إصدار جديد للتطبيق'), findsOneWidget);
       expect(find.text('v1.0.0'), findsOneWidget);
       expect(find.text('v1.1.0'), findsOneWidget);
+      expect(find.text('فتح صفحة الإصدارات (Releases)'), findsOneWidget);
       expect(find.text('تذكيري لاحقاً'), findsOneWidget);
       expect(find.textContaining('إضافة ميزات متطورة'), findsOneWidget);
     });
