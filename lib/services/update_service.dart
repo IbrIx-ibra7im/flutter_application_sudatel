@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:open_filex/open_filex.dart';
@@ -134,7 +135,9 @@ class AppUpdateInfo {
   /// هل الملف مخصص لويندوز
   bool get isWindowsAsset {
     final name = (assetName ?? '').toLowerCase();
-    return name.endsWith('.exe') || name.endsWith('.msi') || name.endsWith('.zip');
+    return name.endsWith('.exe') ||
+        name.endsWith('.msi') ||
+        name.endsWith('.zip');
   }
 
   /// هل الملف مخصص لأندرويد
@@ -166,13 +169,7 @@ class UpdateService {
   static const String releasesUrl =
       'https://github.com/$githubOwner/$primaryRepo/releases';
   static const String _userAgent = 'DaleelAlMawaqi-Updater';
-  static const List<String> githubRepos = [
-    primaryRepo,
-    'dawami-sd',
-  ];
-
-  // رمز التحقق لـ GitHub للوصول للمستودعات الخاصة والعامة بأمان
-  static const String _defaultGithubToken = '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';
+  static const List<String> githubRepos = [primaryRepo, 'dawami-sd'];
 
   // مفاتيح التخزين المحلي
   static const String _settingsBoxName = 'app_settings_box';
@@ -219,7 +216,7 @@ class UpdateService {
       final custom = prefs.getString(_tokenPrefKey);
       if (custom != null && custom.trim().isNotEmpty) return custom.trim();
     } catch (_) {}
-    return _defaultGithubToken;
+    return '';
   }
 
   /// تبديل أو حفظ تفعيل ميزة التحقق التلقائي عند الإقلاع
@@ -318,7 +315,8 @@ class UpdateService {
     try {
       // محاولة جلب أحدث إصدار من المستودعات المتاحة بالترتيب
       for (final repo in githubRepos) {
-        final url = 'https://api.github.com/repos/$githubOwner/$repo/releases/latest';
+        final url =
+            'https://api.github.com/repos/$githubOwner/$repo/releases/latest';
         try {
           final request = await client.getUrl(Uri.parse(url));
           request.headers.set('Accept', 'application/vnd.github.v3+json');
@@ -331,14 +329,19 @@ class UpdateService {
           if (response.statusCode == 200) {
             final body = await utf8.decodeStream(response);
             final decoded = jsonDecode(body);
-            if (decoded is Map<String, dynamic> && decoded['tag_name'] != null) {
+            if (decoded is Map<String, dynamic> &&
+                decoded['tag_name'] != null) {
               latestReleaseData = decoded;
               matchedRepo = repo;
               break;
             }
           } else if (response.statusCode == 404) {
             // محاولة جلب أول إصدار من قائمة الإصدارات إذا لم يكن هناك "latest"
-            final listReq = await client.getUrl(Uri.parse('https://api.github.com/repos/$githubOwner/$repo/releases'));
+            final listReq = await client.getUrl(
+              Uri.parse(
+                'https://api.github.com/repos/$githubOwner/$repo/releases',
+              ),
+            );
             listReq.headers.set('Accept', 'application/vnd.github.v3+json');
             listReq.headers.set('User-Agent', _userAgent);
             if (token.isNotEmpty) {
@@ -365,7 +368,9 @@ class UpdateService {
     }
 
     if (latestReleaseData == null) {
-      throw Exception('لم يتم العثور على أي إصدار منشور (Release) في مستودع GitHub.');
+      throw Exception(
+        'لم يتم العثور على أي إصدار منشور (Release) في مستودع GitHub.',
+      );
     }
 
     return parseReleaseData(
@@ -400,13 +405,16 @@ class UpdateService {
 
     // استخراج التوقيع SHA-256 إن وجد في تفاصيل الإصدار
     String? expectedSha256;
-    final shaMatch = RegExp(r'sha256[:\s=]+([a-fA-F0-9]{64})', caseSensitive: false).firstMatch(body);
+    final shaMatch = RegExp(
+      r'sha256[:\s=]+([a-fA-F0-9]{64})',
+      caseSensitive: false,
+    ).firstMatch(body);
     if (shaMatch != null) {
       expectedSha256 = shaMatch.group(1);
     }
 
-    final isWindows = isWindowsOverride ?? Platform.isWindows;
-    final isAndroid = isAndroidOverride ?? Platform.isAndroid;
+    final isWindows = isWindowsOverride ?? (!kIsWeb && Platform.isWindows);
+    final isAndroid = isAndroidOverride ?? (!kIsWeb && Platform.isAndroid);
 
     Map<String, dynamic>? findAsset(bool Function(String name) predicate) {
       for (final a in assets) {
@@ -421,7 +429,8 @@ class UpdateService {
 
     if (isWindows) {
       // الأولوية على ويندوز: 1) exe installer 2) exe 3) zip 4) msi
-      selectedAsset = findAsset((name) => name.endsWith('.exe')) ??
+      selectedAsset =
+          findAsset((name) => name.endsWith('.exe')) ??
           findAsset((name) => name.endsWith('.zip')) ??
           findAsset((name) => name.endsWith('.msi')) ??
           (assets.isNotEmpty && assets.first is Map
@@ -429,7 +438,8 @@ class UpdateService {
               : null);
     } else if (isAndroid) {
       // الأولوية على أندرويد: apk
-      selectedAsset = findAsset((name) => name.endsWith('.apk')) ??
+      selectedAsset =
+          findAsset((name) => name.endsWith('.apk')) ??
           (assets.isNotEmpty && assets.first is Map
               ? Map<String, dynamic>.from(assets.first as Map)
               : null);
@@ -494,11 +504,7 @@ class UpdateService {
     final uri = Uri.tryParse(target);
     if (uri == null || !['http', 'https'].contains(uri.scheme)) {
       if (context.mounted) {
-        _showSnackBar(
-          context,
-          'رابط صفحة التحديثات غير صالح.',
-          isError: true,
-        );
+        _showSnackBar(context, 'رابط صفحة التحديثات غير صالح.', isError: true);
       }
       return false;
     }
@@ -647,6 +653,14 @@ class UpdateDownloader {
 
   /// بدء تنزيل ملف التحديث
   Future<void> startDownload() async {
+    if (kIsWeb) {
+      progressNotifier.value = DownloadProgress(
+        status: UpdateStatus.error,
+        errorMessage: 'التنزيل التلقائي للتحديثات غير متاح في نسخة الويب.',
+      );
+      return;
+    }
+
     _isCancelled = false;
     progressNotifier.value = DownloadProgress(
       status: UpdateStatus.downloading,
@@ -656,12 +670,15 @@ class UpdateDownloader {
     try {
       final token = await UpdateService.getGithubToken();
       final tempDir = await getTemporaryDirectory();
-      final updateDir = Directory('${tempDir.path}${Platform.pathSeparator}updates');
+      final updateDir = Directory(
+        '${tempDir.path}${Platform.pathSeparator}updates',
+      );
       if (!await updateDir.exists()) {
         await updateDir.create(recursive: true);
       }
 
-      final fileName = updateInfo.assetName ??
+      final fileName =
+          updateInfo.assetName ??
           (Platform.isWindows
               ? 'Daleel_AlMawaqi_Update_${updateInfo.version}.exe'
               : 'Daleel_AlMawaqi_Update_${updateInfo.version}.apk');
@@ -670,7 +687,8 @@ class UpdateDownloader {
       // إذا كان الملف موجوداً ومطابقاً للحجم ومطابقاً للـ SHA-256، نتأكد منه مباشرة
       if (await _targetFile!.exists()) {
         final existingSize = await _targetFile!.length();
-        if (updateInfo.fileSizeBytes != null && existingSize == updateInfo.fileSizeBytes) {
+        if (updateInfo.fileSizeBytes != null &&
+            existingSize == updateInfo.fileSizeBytes) {
           final isVerified = await _verifyFileIntegrity(_targetFile!);
           if (isVerified) {
             progressNotifier.value = DownloadProgress(
@@ -692,7 +710,8 @@ class UpdateDownloader {
       _httpClient!.connectionTimeout = const Duration(seconds: 15);
 
       // تحديد رابط التنزيل: إذا وجد assetApiUrl مع token نستخدمه، أو browser_download_url
-      String currentUrl = (updateInfo.assetApiUrl != null &&
+      String currentUrl =
+          (updateInfo.assetApiUrl != null &&
               updateInfo.assetApiUrl!.isNotEmpty &&
               token.isNotEmpty)
           ? updateInfo.assetApiUrl!
@@ -707,7 +726,8 @@ class UpdateDownloader {
         request.headers.set('User-Agent', UpdateService._userAgent);
 
         // إذا كان الطلب موجهاً إلى api.github.com نرسل Accept و Authorization
-        if (uri.host.contains('github.com') && !uri.host.contains('objects.githubusercontent.com')) {
+        if (uri.host.contains('github.com') &&
+            !uri.host.contains('objects.githubusercontent.com')) {
           request.headers.set('Accept', 'application/octet-stream');
           if (token.isNotEmpty) {
             request.headers.set('Authorization', 'Bearer $token');
@@ -802,7 +822,9 @@ class UpdateDownloader {
 
       if (_isCancelled) {
         if (await _targetFile!.exists()) await _targetFile!.delete();
-        progressNotifier.value = DownloadProgress(status: UpdateStatus.cancelled);
+        progressNotifier.value = DownloadProgress(
+          status: UpdateStatus.cancelled,
+        );
         return;
       }
 
@@ -817,7 +839,9 @@ class UpdateDownloader {
       final isIntegrityValid = await _verifyFileIntegrity(_targetFile!);
       if (!isIntegrityValid) {
         if (await _targetFile!.exists()) await _targetFile!.delete();
-        throw Exception('فشل التحقق من سلامة الملف (SHA-256 Mismatch). الملف تالف أو غير موثوق.');
+        throw Exception(
+          'فشل التحقق من سلامة الملف (SHA-256 Mismatch). الملف تالف أو غير موثوق.',
+        );
       }
 
       // اكتمل التنزيل بنجاح وجاهز للتثبيت
@@ -833,7 +857,11 @@ class UpdateDownloader {
       debugPrint('خطأ أثناء تنزيل التحديث: $e');
       progressNotifier.value = DownloadProgress(
         status: UpdateStatus.error,
-        errorMessage: e.toString().replaceAll('Exception:', '').replaceAll('HttpException:', '').trim(),
+        errorMessage: e
+            .toString()
+            .replaceAll('Exception:', '')
+            .replaceAll('HttpException:', '')
+            .trim(),
       );
     } finally {
       _httpClient?.close();
@@ -859,7 +887,8 @@ class UpdateDownloader {
     if (!await file.exists()) return false;
 
     // إذا لم يتوفر كود SHA-256 متوقع، نتأكد على الأقل من سلامة الحجم
-    if (updateInfo.expectedSha256 == null || updateInfo.expectedSha256!.isEmpty) {
+    if (updateInfo.expectedSha256 == null ||
+        updateInfo.expectedSha256!.isEmpty) {
       if (updateInfo.fileSizeBytes != null && updateInfo.fileSizeBytes! > 0) {
         final actualSize = await file.length();
         return actualSize == updateInfo.fileSizeBytes;
@@ -883,6 +912,14 @@ class UpdateDownloader {
 
   /// تثبيت التحديث حسب نظام التشغيل الحالي
   Future<void> installUpdate(BuildContext context) async {
+    if (kIsWeb) {
+      progressNotifier.value = DownloadProgress(
+        status: UpdateStatus.error,
+        errorMessage: 'تثبيت التحديث غير متاح في نسخة الويب.',
+      );
+      return;
+    }
+
     final filePath = progressNotifier.value.savedFilePath ?? _targetFile?.path;
     if (filePath == null || !await File(filePath).exists()) {
       progressNotifier.value = DownloadProgress(
@@ -903,11 +940,7 @@ class UpdateDownloader {
         // تشغيل مثبت ويندوز
         final file = File(filePath);
         if (filePath.toLowerCase().endsWith('.exe')) {
-          await Process.start(
-            file.path,
-            [],
-            mode: ProcessStartMode.detached,
-          );
+          await Process.start(file.path, [], mode: ProcessStartMode.detached);
           // إعطاء مهلة قصيرة لإطلاق العملية ثم إغلاق التطبيق
           await Future.delayed(const Duration(milliseconds: 600));
           exit(0);

@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/technician_guide_model.dart';
 import '../services/document_scanner_service.dart';
@@ -1260,7 +1260,7 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       try {
         bytes = base64.decode(encoded);
       } catch (_) {}
-    } else if (path != null && await File(path).exists()) {
+    } else if (!kIsWeb && path != null && await File(path).exists()) {
       bytes = await File(path).readAsBytes();
     }
 
@@ -1437,7 +1437,7 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
   Future<void> _shareItem(Map<String, dynamic> item) async {
     try {
       final path = item['sourcePath']?.toString();
-      if (path != null && await File(path).exists()) {
+      if (!kIsWeb && path != null && await File(path).exists()) {
         await SharePlus.instance.share(
           ShareParams(
             files: [XFile(path)],
@@ -1451,7 +1451,6 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       final encoded = item['data']?.toString();
       if (encoded != null && encoded.isNotEmpty) {
         final bytes = base64.decode(encoded);
-        final tempDir = await getTemporaryDirectory();
         final isPdf =
             (item['category'] ?? '').toString().contains('PDF') ||
             (item['name'] ?? '').toString().toLowerCase().endsWith('.pdf');
@@ -1463,14 +1462,16 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
         final fileName = safeName.toLowerCase().endsWith('.$ext')
             ? safeName
             : '$safeName.$ext';
-        final tempFile = File(
-          '${tempDir.path}${Platform.pathSeparator}$fileName',
-        );
-        await tempFile.writeAsBytes(bytes, flush: true);
 
         await SharePlus.instance.share(
           ShareParams(
-            files: [XFile(tempFile.path)],
+            files: [
+              XFile.fromData(
+                bytes,
+                name: fileName,
+                mimeType: isPdf ? 'application/pdf' : 'image/png',
+              ),
+            ],
             text: 'مستند: ${item['name']}',
             subject: item['name']?.toString(),
           ),

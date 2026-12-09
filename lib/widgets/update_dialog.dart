@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../services/update_service.dart';
 
@@ -6,19 +7,18 @@ import '../services/update_service.dart';
 class UpdateDialog extends StatefulWidget {
   final AppUpdateInfo updateInfo;
 
-  const UpdateDialog({
-    super.key,
-    required this.updateInfo,
-  });
+  const UpdateDialog({super.key, required this.updateInfo});
 
   @override
   State<UpdateDialog> createState() => _UpdateDialogState();
 }
 
-class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderStateMixin {
+class _UpdateDialogState extends State<UpdateDialog>
+    with SingleTickerProviderStateMixin {
   late final UpdateDownloader _downloader;
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
+  bool get _isWindows => !kIsWeb && Platform.isWindows;
 
   @override
   void initState() {
@@ -51,8 +51,13 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('إلغاء التنزيل', style: TextStyle(fontWeight: FontWeight.bold)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Text(
+            'إلغاء التنزيل',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           content: const Text('هل أنت متأكد من رغبتك في إلغاء تنزيل التحديث؟'),
           actions: [
             TextButton(
@@ -106,7 +111,9 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
           elevation: 16,
           backgroundColor: Colors.transparent,
           child: Stack(
@@ -127,7 +134,9 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                     ),
                   ],
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : Colors.grey.shade200,
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : Colors.grey.shade200,
                     width: 1.2,
                   ),
                 ),
@@ -137,7 +146,12 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                     return SingleChildScrollView(
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 300),
-                        child: _buildContentByStatus(context, progress, isDark, primaryColor),
+                        child: _buildContentByStatus(
+                          context,
+                          progress,
+                          isDark,
+                          primaryColor,
+                        ),
                       ),
                     );
                   },
@@ -150,7 +164,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                 child: ValueListenableBuilder<DownloadProgress>(
                   valueListenable: _downloader.progressNotifier,
                   builder: (context, progress, _) {
-                    return _buildTopHeaderIcon(progress.status, primaryColor, isDark);
+                    return _buildTopHeaderIcon(
+                      progress.status,
+                      primaryColor,
+                      isDark,
+                    );
                   },
                 ),
               ),
@@ -162,23 +180,31 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
   }
 
   /// أيقونة رأس النافذة المنبثقة بحسب الحالة
-  Widget _buildTopHeaderIcon(UpdateStatus status, Color primaryColor, bool isDark) {
+  Widget _buildTopHeaderIcon(
+    UpdateStatus status,
+    Color primaryColor,
+    bool isDark,
+  ) {
     Color iconBgColor = primaryColor;
     IconData iconData = Icons.system_update_rounded;
 
-    if (status == UpdateStatus.readyToInstall || status == UpdateStatus.completed) {
+    if (status == UpdateStatus.readyToInstall ||
+        status == UpdateStatus.completed) {
       iconBgColor = const Color(0xFF10B981); // Green
       iconData = Icons.check_circle_rounded;
     } else if (status == UpdateStatus.error) {
       iconBgColor = const Color(0xFFEF4444); // Red
       iconData = Icons.error_outline_rounded;
-    } else if (status == UpdateStatus.downloading || status == UpdateStatus.verifying) {
+    } else if (status == UpdateStatus.downloading ||
+        status == UpdateStatus.verifying) {
       iconBgColor = const Color(0xFF3B82F6); // Blue
       iconData = Icons.downloading_rounded;
     }
 
     return ScaleTransition(
-      scale: (status == UpdateStatus.downloading || status == UpdateStatus.verifying)
+      scale:
+          (status == UpdateStatus.downloading ||
+              status == UpdateStatus.verifying)
           ? _pulseAnimation
           : const AlwaysStoppedAnimation(1.0),
       child: Container(
@@ -186,10 +212,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         width: 68,
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              iconBgColor,
-              iconBgColor.withValues(alpha: 0.82),
-            ],
+            colors: [iconBgColor, iconBgColor.withValues(alpha: 0.82)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -206,11 +229,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
             width: 3.5,
           ),
         ),
-        child: Icon(
-          iconData,
-          color: Colors.white,
-          size: 34,
-        ),
+        child: Icon(iconData, color: Colors.white, size: 34),
       ),
     );
   }
@@ -242,7 +261,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
   }
 
   /// 1. واجهة استعراض تفاصيل التحديث قبل البدء
-  Widget _buildOverviewView(BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildOverviewView(
+    BuildContext context,
+    bool isDark,
+    Color primaryColor,
+  ) {
     return Column(
       key: const ValueKey('overview_view'),
       mainAxisSize: MainAxisSize.min,
@@ -252,10 +275,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         const Text(
           'يتوفر تحديث جديد لتطبيق دليل المواقع',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 6),
         Text(
@@ -290,14 +310,21 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                       'الإصدار الحالي',
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFE2E8F0),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -305,7 +332,9 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white70 : const Color(0xFF334155),
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF334155),
                         ),
                       ),
                     ),
@@ -338,7 +367,10 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                     ),
                     const SizedBox(height: 4),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: primaryColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
@@ -383,7 +415,8 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                 ),
               ),
             ),
-            if (widget.updateInfo.fileSizeBytes != null && widget.updateInfo.fileSizeBytes! > 0)
+            if (widget.updateInfo.fileSizeBytes != null &&
+                widget.updateInfo.fileSizeBytes! > 0)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -393,7 +426,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.sd_storage_outlined, size: 12, color: primaryColor),
+                    Icon(
+                      Icons.sd_storage_outlined,
+                      size: 12,
+                      color: primaryColor,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       widget.updateInfo.formattedFileSize,
@@ -429,7 +466,9 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
               style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
-                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                color: isDark
+                    ? const Color(0xFFCBD5E1)
+                    : const Color(0xFF334155),
               ),
             ),
           ),
@@ -441,10 +480,21 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         SizedBox(
           height: 48,
           child: ElevatedButton.icon(
-            onPressed: _startDownload,
-            icon: const Icon(Icons.download_rounded, color: Colors.white, size: 20),
+            onPressed: kIsWeb
+                ? () async => UpdateService.openReleasesPage(
+                    context,
+                    url: widget.updateInfo.htmlUrl,
+                  )
+                : _startDownload,
+            icon: const Icon(
+              Icons.download_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
             label: Text(
-              Platform.isWindows
+              kIsWeb
+                  ? 'فتح صفحة الإصدارات على GitHub'
+                  : _isWindows
                   ? 'تنزيل التحديث وتثبيته الآن'
                   : 'تنزيل تحديث APK وتثبيته',
               style: const TextStyle(
@@ -474,7 +524,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
               context,
               url: widget.updateInfo.releaseTagUrl,
             ),
-            icon: Icon(Icons.open_in_new_rounded, size: 18, color: primaryColor),
+            icon: Icon(
+              Icons.open_in_new_rounded,
+              size: 18,
+              color: primaryColor,
+            ),
             label: Text(
               'فتح صفحة التحديث (${widget.updateInfo.tagName})',
               style: TextStyle(
@@ -527,10 +581,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         const Text(
           'جاري تنزيل التحديث...',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 6),
         Text(
@@ -573,7 +624,9 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF475569),
                     ),
                   ),
                 ],
@@ -587,7 +640,9 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                   height: 12,
                   child: LinearProgressIndicator(
                     value: value > 0 ? value : null,
-                    backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    backgroundColor: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
                     valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
                   ),
                 ),
@@ -601,7 +656,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.speed_rounded, size: 15, color: isDark ? Colors.white60 : Colors.grey.shade700),
+                      Icon(
+                        Icons.speed_rounded,
+                        size: 15,
+                        color: isDark ? Colors.white60 : Colors.grey.shade700,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'السرعة: ${progress.formattedSpeed}',
@@ -614,7 +673,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                   ),
                   Row(
                     children: [
-                      Icon(Icons.timer_outlined, size: 15, color: isDark ? Colors.white60 : Colors.grey.shade700),
+                      Icon(
+                        Icons.timer_outlined,
+                        size: 15,
+                        color: isDark ? Colors.white60 : Colors.grey.shade700,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'المتبقي: ${progress.formattedRemainingTime}',
@@ -657,7 +720,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
   }
 
   /// 3. واجهة التحقق من سلامة الملف
-  Widget _buildVerifyingView(BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildVerifyingView(
+    BuildContext context,
+    bool isDark,
+    Color primaryColor,
+  ) {
     return Column(
       key: const ValueKey('verifying_view'),
       mainAxisSize: MainAxisSize.min,
@@ -665,10 +732,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         const Text(
           'التحقق من سلامة التحديث...',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         Text(
@@ -683,10 +747,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         SizedBox(
           height: 36,
           width: 36,
-          child: CircularProgressIndicator(
-            strokeWidth: 3,
-            color: primaryColor,
-          ),
+          child: CircularProgressIndicator(strokeWidth: 3, color: primaryColor),
         ),
         const SizedBox(height: 20),
       ],
@@ -694,7 +755,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
   }
 
   /// 4. واجهة اكتمال التنزيل وجاهزية التثبيت
-  Widget _buildReadyToInstallView(BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildReadyToInstallView(
+    BuildContext context,
+    bool isDark,
+    Color primaryColor,
+  ) {
     return Column(
       key: const ValueKey('ready_to_install_view'),
       mainAxisSize: MainAxisSize.min,
@@ -703,10 +768,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         const Text(
           '✅ اكتمل التنزيل بنجاح!',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 6),
         Text(
@@ -738,9 +800,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  Platform.isWindows
-                    ? 'سيتم إطلاق مثبت التحديث تلقائياً وإعادة تشغيل التطبيق بالنسخة الجديدة مع الحفاظ على كافة بياناتك.'
-                    : 'سيتم فتح مثبت الحزم لتثبيت الإصدار الجديد مباشرة على جهازك دون فقدان أي بيانات.',
+                  kIsWeb
+                      ? 'لتحديث التطبيق، افتح صفحة الإصدارات ونزّل النسخة المناسبة لجهازك.'
+                      : _isWindows
+                      ? 'سيتم إطلاق مثبت التحديث تلقائياً وإعادة تشغيل التطبيق بالنسخة الجديدة مع الحفاظ على كافة بياناتك.'
+                      : 'سيتم فتح مثبت الحزم لتثبيت الإصدار الجديد مباشرة على جهازك دون فقدان أي بيانات.',
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.4,
@@ -759,9 +823,13 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
           height: 48,
           child: ElevatedButton.icon(
             onPressed: _installUpdate,
-            icon: const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            icon: const Icon(
+              Icons.check_circle_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
             label: Text(
-              Platform.isWindows
+              _isWindows
                   ? 'إعادة تشغيل التطبيق وتثبيت التحديث'
                   : 'تثبيت التحديث الآن',
               style: const TextStyle(
@@ -798,7 +866,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
   }
 
   /// 5. واجهة جاري التثبيت
-  Widget _buildInstallingView(BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildInstallingView(
+    BuildContext context,
+    bool isDark,
+    Color primaryColor,
+  ) {
     return Column(
       key: const ValueKey('installing_view'),
       mainAxisSize: MainAxisSize.min,
@@ -806,14 +878,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         const Text(
           'جاري تثبيت التحديث...',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         Text(
-          Platform.isWindows
+          _isWindows
               ? 'يتم تشغيل برنامج التثبيت وإغلاق التطبيق للمتابعة...'
               : 'يتم تشغيل مثبت الحزم لتأكيد التثبيت...',
           textAlign: TextAlign.center,
@@ -837,7 +906,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
   }
 
   /// 6. واجهة نجاح التثبيت
-  Widget _buildCompletedView(BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildCompletedView(
+    BuildContext context,
+    bool isDark,
+    Color primaryColor,
+  ) {
     return Column(
       key: const ValueKey('completed_view'),
       mainAxisSize: MainAxisSize.min,
@@ -846,10 +919,7 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         const Text(
           'تم التحديث بنجاح! 🎉',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         Text(
@@ -868,9 +938,14 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF10B981),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: const Text('إغلاق', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              'إغلاق',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ),
       ],
@@ -941,11 +1016,16 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                 child: ElevatedButton.icon(
                   onPressed: _startDownload,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('إعادة المحاولة', style: TextStyle(fontWeight: FontWeight.bold)),
+                  label: const Text(
+                    'إعادة المحاولة',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryColor,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
@@ -957,7 +1037,9 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   child: const Text('إلغاء'),
                 ),
@@ -973,7 +1055,11 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
               context,
               url: widget.updateInfo.releaseTagUrl,
             ),
-            icon: Icon(Icons.open_in_new_rounded, size: 17, color: primaryColor),
+            icon: Icon(
+              Icons.open_in_new_rounded,
+              size: 17,
+              color: primaryColor,
+            ),
             label: Text(
               'فتح صفحة التحديث للتحميل اليدوي',
               style: TextStyle(
@@ -984,7 +1070,9 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
             ),
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: primaryColor.withValues(alpha: 0.45)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
         ),

@@ -24,8 +24,8 @@ void main() {
     PackageInfo.setMockInitialValues(
       appName: 'دليل المواقع',
       packageName: 'com.example.flutter_application',
-      version: '1.3.0',
-      buildNumber: '4',
+      version: '1.3.1',
+      buildNumber: '5',
       buildSignature: 'signature',
     );
   });

@@ -623,8 +623,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : const Icon(Icons.sync_rounded, size: 20),
                 label: Text(
                   _isCheckingUpdate
-                      ? 'جاري فحص المستودع...'
-                      : 'البحث عن تحديثات الآن',
+                      ? 'جاري التحقق من GitHub...'
+                      : 'فحص تحديثات GitHub',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
@@ -637,29 +637,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   elevation: 0,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton.icon(
-                onPressed: () => UpdateService.openReleasesPage(context),
-                icon: Icon(Icons.open_in_new_rounded, size: 18, color: primary),
-                label: Text(
-                  'الانتقال إلى صفحة الإصدارات (Releases)',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: primary,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: primary.withValues(alpha: 0.45)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
                 ),
               ),
             ),
