@@ -1,10 +1,8 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import '../services/supabase_sync_service.dart';
 import '../services/cache_service.dart';
 import '../services/theme_service.dart';
@@ -263,110 +261,106 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
+          constraints: const BoxConstraints(maxWidth: 900),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           title: Row(
             children: [
               Icon(Icons.add_business_rounded, color: ctx.appPrimaryColor),
-              SizedBox(width: 8),
-              Text(
-                'إضافة ورشة جديدة',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'إضافة ورشة جديدة',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                ),
               ),
             ],
           ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: idController,
-                  decoration: const InputDecoration(
-                    labelText: 'معرف الورشة / الكود (مثال: 0100)',
-                    prefixIcon: Icon(Icons.tag),
-                  ),
-                ),
-                TextField(
-                  controller: workshopController,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم الورشة',
-                    prefixIcon: Icon(Icons.storefront),
-                  ),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedArea,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'المنطقة',
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                  ),
-                  items: _regions
-                      .map(
-                        (region) => DropdownMenuItem(
-                          value: region,
-                          child: Text(region),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (region) => selectedArea = region,
-                ),
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم المشرف / المسؤول',
-                    prefixIcon: Icon(Icons.person_outline),
-                  ),
-                ),
-                TextField(
-                  controller: guard1Controller,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم الحارس الأول',
-                    prefixIcon: Icon(Icons.shield_outlined),
-                  ),
-                ),
-                TextField(
-                  controller: guard1PhoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الهاتف الأول للحارس الأول',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  keyboardType: TextInputType.phone,
-                ),
-                TextField(
-                  controller: guard1SecondPhoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الهاتف الثاني للحارس الأول',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  keyboardType: TextInputType.phone,
-                ),
-                TextField(
-                  controller: guard2Controller,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم الحارس الثاني',
-                    prefixIcon: Icon(Icons.shield_outlined),
-                  ),
-                ),
-                TextField(
-                  controller: guard2PhoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الهاتف الأول للحارس الثاني',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  keyboardType: TextInputType.phone,
-                ),
-                TextField(
-                  controller: guard2SecondPhoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الهاتف الثاني للحارس الثاني',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  keyboardType: TextInputType.phone,
-                ),
-              ],
+          content: _buildResponsiveWorkshopForm(ctx, [
+            TextField(
+              controller: idController,
+              decoration: const InputDecoration(
+                labelText: 'معرف الورشة / الكود (مثال: 0100)',
+                prefixIcon: Icon(Icons.tag),
+              ),
             ),
-          ),
+            TextField(
+              controller: workshopController,
+              decoration: const InputDecoration(
+                labelText: 'اسم الورشة',
+                prefixIcon: Icon(Icons.storefront),
+              ),
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: selectedArea,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'المنطقة',
+                prefixIcon: Icon(Icons.location_on_outlined),
+              ),
+              items: _regions
+                  .map(
+                    (region) =>
+                        DropdownMenuItem(value: region, child: Text(region)),
+                  )
+                  .toList(),
+              onChanged: (region) => selectedArea = region,
+            ),
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                labelText: 'اسم المشرف / المسؤول',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+            ),
+            TextField(
+              controller: guard1Controller,
+              decoration: const InputDecoration(
+                labelText: 'اسم الحارس الأول',
+                prefixIcon: Icon(Icons.shield_outlined),
+              ),
+            ),
+            TextField(
+              controller: guard1PhoneController,
+              decoration: const InputDecoration(
+                labelText: 'رقم الهاتف الأول للحارس الأول',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+            TextField(
+              controller: guard1SecondPhoneController,
+              decoration: const InputDecoration(
+                labelText: 'رقم الهاتف الثاني للحارس الأول',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+            TextField(
+              controller: guard2Controller,
+              decoration: const InputDecoration(
+                labelText: 'اسم الحارس الثاني',
+                prefixIcon: Icon(Icons.shield_outlined),
+              ),
+            ),
+            TextField(
+              controller: guard2PhoneController,
+              decoration: const InputDecoration(
+                labelText: 'رقم الهاتف الأول للحارس الثاني',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+            TextField(
+              controller: guard2SecondPhoneController,
+              decoration: const InputDecoration(
+                labelText: 'رقم الهاتف الثاني للحارس الثاني',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+          ]),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -450,6 +444,30 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
     );
   }
 
+  Widget _buildResponsiveWorkshopForm(
+    BuildContext context,
+    List<Widget> fields,
+  ) {
+    final availableWidth = (MediaQuery.sizeOf(context).width - 80)
+        .clamp(0.0, 852.0)
+        .toDouble();
+    final isWide = availableWidth >= 640;
+    final fieldWidth = isWide ? (availableWidth - 16) / 2 : availableWidth;
+
+    return SizedBox(
+      width: availableWidth,
+      child: SingleChildScrollView(
+        child: Wrap(
+          spacing: 16,
+          runSpacing: 12,
+          children: fields
+              .map((field) => SizedBox(width: fieldWidth, child: field))
+              .toList(),
+        ),
+      ),
+    );
+  }
+
   void _showEditWorkshopDialog(Workshop workshop) {
     final idController = TextEditingController(text: workshop.id);
     final workshopController = TextEditingController(text: workshop.workshop);
@@ -481,6 +499,7 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
+          constraints: const BoxConstraints(maxWidth: 900),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -500,101 +519,93 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
               ),
             ],
           ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: idController,
-                  enabled: false,
-                  decoration: InputDecoration(
-                    labelText: 'كود الورشة (معرف ثابت)',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    filled: true,
-                    fillColor: Colors.grey.shade100,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: workshopController,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم الورشة *',
-                    prefixIcon: Icon(Icons.storefront),
-                  ),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedArea,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'المنطقة',
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                  ),
-                  items: areaOptions
-                      .map(
-                        (region) => DropdownMenuItem(
-                          value: region,
-                          child: Text(region),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (region) => selectedArea = region,
-                ),
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم المشرف / المسؤول',
-                    prefixIcon: Icon(Icons.person_outline),
-                  ),
-                ),
-                TextField(
-                  controller: guard1Controller,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم الحارس الأول',
-                    prefixIcon: Icon(Icons.shield_outlined),
-                  ),
-                ),
-                TextField(
-                  controller: guard1PhoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الهاتف الأول للحارس الأول',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  keyboardType: TextInputType.phone,
-                ),
-                TextField(
-                  controller: guard1SecondPhoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الهاتف الثاني للحارس الأول',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  keyboardType: TextInputType.phone,
-                ),
-                TextField(
-                  controller: guard2Controller,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم الحارس الثاني',
-                    prefixIcon: Icon(Icons.shield_outlined),
-                  ),
-                ),
-                TextField(
-                  controller: guard2PhoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الهاتف الأول للحارس الثاني',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  keyboardType: TextInputType.phone,
-                ),
-                TextField(
-                  controller: guard2SecondPhoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم الهاتف الثاني للحارس الثاني',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  keyboardType: TextInputType.phone,
-                ),
-              ],
+          content: _buildResponsiveWorkshopForm(ctx, [
+            TextField(
+              controller: idController,
+              enabled: false,
+              decoration: InputDecoration(
+                labelText: 'كود الورشة (معرف ثابت)',
+                prefixIcon: const Icon(Icons.lock_outline),
+                filled: true,
+                fillColor: Colors.grey.shade100,
+              ),
             ),
-          ),
+            TextField(
+              controller: workshopController,
+              decoration: const InputDecoration(
+                labelText: 'اسم الورشة *',
+                prefixIcon: Icon(Icons.storefront),
+              ),
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: selectedArea,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'المنطقة',
+                prefixIcon: Icon(Icons.location_on_outlined),
+              ),
+              items: areaOptions
+                  .map(
+                    (region) =>
+                        DropdownMenuItem(value: region, child: Text(region)),
+                  )
+                  .toList(),
+              onChanged: (region) => selectedArea = region,
+            ),
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                labelText: 'اسم المشرف / المسؤول',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+            ),
+            TextField(
+              controller: guard1Controller,
+              decoration: const InputDecoration(
+                labelText: 'اسم الحارس الأول',
+                prefixIcon: Icon(Icons.shield_outlined),
+              ),
+            ),
+            TextField(
+              controller: guard1PhoneController,
+              decoration: const InputDecoration(
+                labelText: 'رقم الهاتف الأول للحارس الأول',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+            TextField(
+              controller: guard1SecondPhoneController,
+              decoration: const InputDecoration(
+                labelText: 'رقم الهاتف الثاني للحارس الأول',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+            TextField(
+              controller: guard2Controller,
+              decoration: const InputDecoration(
+                labelText: 'اسم الحارس الثاني',
+                prefixIcon: Icon(Icons.shield_outlined),
+              ),
+            ),
+            TextField(
+              controller: guard2PhoneController,
+              decoration: const InputDecoration(
+                labelText: 'رقم الهاتف الأول للحارس الثاني',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+            TextField(
+              controller: guard2SecondPhoneController,
+              decoration: const InputDecoration(
+                labelText: 'رقم الهاتف الثاني للحارس الثاني',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+          ]),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -1557,26 +1568,21 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
   Future<void> _downloadExcelTemplate() async {
     try {
       final bytes = WorkshopExcelService.generateWorkshopCsvTemplate();
-      final dir =
-          await getDownloadsDirectory() ??
-          await getApplicationDocumentsDirectory();
       const fileName = 'نموذج_استيراد_الورش.csv';
-      final file = File('${dir.path}/$fileName');
-      await file.writeAsBytes(bytes);
+      final savedFile = await FilePicker.saveFile(
+        fileName: fileName,
+        bytes: bytes,
+        mimeType: 'text/csv',
+        dialogTitle: 'حفظ نموذج استيراد الورش',
+      );
+      if (!kIsWeb && savedFile == null) return;
 
       if (mounted) {
-        _showMessage(
-          'تم حفظ نموذج الإكسل بنجاح في: ${file.path}',
-          success: true,
-        );
+        final location = savedFile?.scheme == 'file'
+            ? ' إلى ${savedFile!.toFilePath()}'
+            : '';
+        _showMessage('تم حفظ نموذج الإكسل بنجاح$location', success: true);
       }
-
-      try {
-        // ignore: deprecated_member_use
-        await Share.shareXFiles([
-          XFile(file.path),
-        ], text: 'قالب إكسل فارغ جاهز لتعبئة بيانات الورش واستيرادها');
-      } catch (_) {}
     } catch (e) {
       if (mounted) {
         _showMessage('تعذر حفظ نموذج الإكسل: $e', success: false);
@@ -1596,25 +1602,23 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
       final now = DateTime.now();
       final dateStr = '${now.year}_${now.month}_${now.day}';
       final fileName = 'ورش_العمل_$dateStr.csv';
-      final dir =
-          await getDownloadsDirectory() ??
-          await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/$fileName');
-      await file.writeAsBytes(bytes);
+      final savedFile = await FilePicker.saveFile(
+        fileName: fileName,
+        bytes: bytes,
+        mimeType: 'text/csv',
+        dialogTitle: 'تصدير بيانات الورش',
+      );
+      if (!kIsWeb && savedFile == null) return;
 
       if (mounted) {
+        final location = savedFile?.scheme == 'file'
+            ? ' إلى ${savedFile!.toFilePath()}'
+            : '';
         _showMessage(
-          'تم تصدير ${workshops.length} ورشة كملف إكسل بنجاح إلى: ${file.path}',
+          'تم تصدير ${workshops.length} ورشة كملف إكسل بنجاح$location',
           success: true,
         );
       }
-
-      try {
-        // ignore: deprecated_member_use
-        await Share.shareXFiles([
-          XFile(file.path),
-        ], text: 'تقرير ورش العمل والمواقع (${workshops.length} ورشة)');
-      } catch (_) {}
     } catch (e) {
       if (mounted) {
         _showMessage('تعذر تصدير الورش: $e', success: false);

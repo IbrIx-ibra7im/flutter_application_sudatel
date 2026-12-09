@@ -5,6 +5,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_application/main.dart';
+import 'package:flutter_application/screens/control_panel_screen.dart';
 import 'package:flutter_application/screens/main_screen.dart';
 
 void main() {
@@ -79,6 +80,40 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // Unmount widget tree so periodic timers in HomeScreen are disposed cleanly
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('Workshop add dialog uses two columns on desktop', (
+    WidgetTester tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+
+    await tester.pumpWidget(const MaterialApp(home: ControlPanelScreen()));
+    await tester.pumpAndSettle();
+
+    final addButton = find.text('إضافة ورشة يدوياً');
+    await tester.ensureVisible(addButton);
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    final fields = find.descendant(
+      of: dialog,
+      matching: find.byType(TextField),
+    );
+    expect(fields, findsNWidgets(9));
+    final desktopFirstField = tester.getRect(fields.at(0));
+    final desktopSecondField = tester.getRect(fields.at(1));
+    expect(
+      (desktopFirstField.center.dx - desktopSecondField.center.dx).abs(),
+      greaterThan(150),
+    );
+    expect(tester.takeException(), isNull);
+
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
