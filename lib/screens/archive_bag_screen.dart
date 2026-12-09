@@ -5,8 +5,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/technician_guide_model.dart';
+import '../services/document_scanner_service.dart';
+import 'document_editor_screen.dart';
 import 'technician_guide_viewer_screen.dart';
 
 /// شاشة الحقيبة والمسح الضوئي وإدارة المستندات محلياً في Hive (مثل CamScanner)
@@ -77,6 +80,7 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
         final matchesCategory = _selectedCategory == 'الكل' ||
             category == _selectedCategory ||
             (_selectedCategory == 'PDF' && (category.contains('PDF') || name.endsWith('.pdf'))) ||
+            (_selectedCategory == 'ملفات PDF' && (category.contains('PDF') || name.endsWith('.pdf'))) ||
             (_selectedCategory == 'صور' && (category.contains('صور') || category.contains('صورة'))) ||
             (_selectedCategory == 'مسح ضوئي' && category.contains('مسح'));
 
@@ -98,7 +102,113 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     return '$y-$m-$d $hh:$mm';
   }
 
-  /// 1. ميزة المسح الضوئي بالكاميرا (Document Scanner)
+  /// استخراج جميع بايتات الصفحات من عنصر محفوظ
+  List<Uint8List> _extractItemPageBytes(Map<String, dynamic> item) {
+    final pagesRaw = item['pages'];
+    if (pagesRaw is List && pagesRaw.isNotEmpty) {
+      final result = <Uint8List>[];
+      for (final p in pagesRaw) {
+        if (p != null && p.toString().isNotEmpty) {
+          try {
+            result.add(base64.decode(p.toString()));
+          } catch (_) {}
+        }
+      }
+      if (result.isNotEmpty) return result;
+    }
+    final single = item['data']?.toString() ?? item['thumbnail']?.toString();
+    if (single != null && single.isNotEmpty) {
+      try {
+        return [base64.decode(single)];
+      } catch (_) {}
+    }
+    return const [];
+  }
+
+  /// فتح محرر المستندات وحفظ النتيجة في Hive (كصور متعددة الصفحات أو PDF)
+  Future<void> _openEditorAndSave({
+    required List<DocumentPageDraft> initialPages,
+    required String initialTitle,
+    required String category,
+    EditorToolTab initialTab = EditorToolTab.filters,
+    String? replaceItemId,
+  }) async {
+    if (initialPages.isEmpty || !mounted) return;
+
+    final result = await Navigator.push<DocumentEditorResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DocumentEditorScreen(
+          initialPages: initialPages,
+          initialTitle: initialTitle,
+          category: category,
+          initialTab: initialTab,
+        ),
+      ),
+    );
+
+    if (result == null || !mounted) return;
+
+    final now = DateTime.now();
+    final Map<String, dynamic> newItem;
+
+    if (result.saveAsPdf && result.pdfBytes != null) {
+      final pdfName = result.title.toLowerCase().endsWith('.pdf')
+          ? result.title
+          : '${result.title}.pdf';
+      newItem = {
+        'id': replaceItemId ?? now.microsecondsSinceEpoch.toString(),
+        'name': pdfName,
+        'category': 'ملفات PDF',
+        'addedAt': now.toIso8601String(),
+        'pageCount': result.renderedPages.length,
+        'thumbnail': result.renderedPages.isNotEmpty
+            ? base64.encode(result.renderedPages.first)
+            : null,
+        'data': base64.encode(result.pdfBytes!),
+        'extension': 'pdf',
+        'size': result.pdfBytes!.length,
+      };
+    } else {
+      final encodedPages = result.renderedPages.map(base64.encode).toList();
+      final totalBytes = result.renderedPages.fold<int>(
+        0,
+        (sum, b) => sum + b.length,
+      );
+      newItem = {
+        'id': replaceItemId ?? now.microsecondsSinceEpoch.toString(),
+        'name': result.title,
+        'category': result.category,
+        'addedAt': now.toIso8601String(),
+        'pageCount': encodedPages.length,
+        'thumbnail': encodedPages.first,
+        'data': encodedPages.first,
+        'pages': encodedPages,
+        'size': totalBytes,
+      };
+    }
+
+    if (replaceItemId != null) {
+      final idx = _allItems.indexWhere((e) => e['id'] == replaceItemId);
+      if (idx >= 0) {
+        _allItems[idx] = newItem;
+      } else {
+        _allItems.insert(0, newItem);
+      }
+    } else {
+      _allItems.insert(0, newItem);
+    }
+
+    await _saveItemsToHive();
+    _applyFilter();
+    _showSuccessSnackbar(
+      result.saveAsPdf
+          ? 'تم حفظ المستند بصيغة PDF بنجاح.'
+          : 'تم حفظ المستند (${result.renderedPages.length} صفحة) بنجاح.',
+    );
+  }
+
+  /// 1. ميزة المسح الضوئي بالكاميرا مع الفلاتر والتوقيع والطمس
   Future<void> _scanDocument() async {
     try {
       final XFile? photo = await _picker.pickImage(
@@ -107,74 +217,248 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       );
       if (photo == null) return;
 
-      setState(() => _isLoading = true);
       final bytes = await photo.readAsBytes();
       final now = DateTime.now();
-      final docName = 'CamScanner ${_formatDateTime(now)}';
-      final id = now.microsecondsSinceEpoch.toString();
-
-      final newItem = {
-        'id': id,
-        'name': docName,
-        'category': 'مسح ضوئي',
-        'addedAt': now.toIso8601String(),
-        'pageCount': 1,
-        'thumbnail': base64.encode(bytes),
-        'data': base64.encode(bytes),
-        'sourcePath': photo.path,
-        'size': bytes.length,
-      };
-
-      _allItems.insert(0, newItem);
-      await _saveItemsToHive();
-      _applyFilter();
-
-      if (mounted) {
-        setState(() => _isLoading = false);
-        _showSuccessSnackbar('تم المسح الضوئي وحفظ المستند بنجاح في Hive.');
-      }
+      await _openEditorAndSave(
+        initialPages: [
+          DocumentPageDraft(
+            id: now.microsecondsSinceEpoch.toString(),
+            sourceBytes: bytes,
+            filter: ScanFilterMode.autoEnhance,
+          ),
+        ],
+        initialTitle: 'مستند ممسوح ${_formatDateTime(now)}',
+        category: 'مسح ضوئي',
+      );
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
         _showErrorSnackbar('تعذر إجراء المسح الضوئي: $e');
       }
     }
   }
 
-  /// 2. ميزة استيراد الصور (Import Images)
+  /// 1ب. ميزة المسح متعدد الصفحات (Batch Scan)
+  Future<void> _batchScanDocuments() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.collections_rounded, color: Color(0xFF0284C7)),
+                  SizedBox(width: 8),
+                  Text(
+                    'المسح متعدد الصفحات (Batch Scan)',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'التقط أو استورد عدة صفحات لدمجها وترتيبها في مستند واحد أو ملف PDF.',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_rounded, color: Color(0xFF00A896)),
+                title: const Text('التقاط صفحات متتالية بالكاميرا'),
+                onTap: () => Navigator.pop(sheetCtx, 'camera'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded, color: Color(0xFF3B82F6)),
+                title: const Text('اختيار عدة صور من المعرض'),
+                onTap: () => Navigator.pop(sheetCtx, 'gallery'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (choice == null || !mounted) return;
+
+    final drafts = <DocumentPageDraft>[];
+    final now = DateTime.now();
+
+    if (choice == 'camera') {
+      bool captureMore = true;
+      int index = 0;
+      while (captureMore && mounted) {
+        final XFile? photo = await _picker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 90,
+        );
+        if (photo == null) break;
+        final bytes = await photo.readAsBytes();
+        if (bytes.isNotEmpty) {
+          drafts.add(
+            DocumentPageDraft(
+              id: '${now.microsecondsSinceEpoch}_$index',
+              sourceBytes: bytes,
+              filter: ScanFilterMode.autoEnhance,
+            ),
+          );
+          index++;
+        }
+        if (!mounted) break;
+        captureMore = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => Directionality(
+                textDirection: TextDirection.rtl,
+                child: AlertDialog(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  title: Text('تم التقاط ${drafts.length} صفحة'),
+                  content: const Text('هل تريد التقاط صفحة إضافية أم الانتقال للمحرر؟'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('الانتقال للمحرر'),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                      label: const Text('التقاط صفحة أخرى'),
+                    ),
+                  ],
+                ),
+              ),
+            ) ??
+            false;
+      }
+    } else {
+      final List<XFile> images = await _picker.pickMultiImage(imageQuality: 88);
+      for (int i = 0; i < images.length; i++) {
+        final bytes = await images[i].readAsBytes();
+        if (bytes.isNotEmpty) {
+          drafts.add(
+            DocumentPageDraft(
+              id: '${now.microsecondsSinceEpoch}_$i',
+              sourceBytes: bytes,
+              filter: ScanFilterMode.autoEnhance,
+            ),
+          );
+        }
+      }
+    }
+
+    if (drafts.isEmpty || !mounted) return;
+
+    await _openEditorAndSave(
+      initialPages: drafts,
+      initialTitle: 'مستند متعدد ${_formatDateTime(now)}',
+      category: 'مسح متعدد',
+      initialTab: drafts.length > 1 ? EditorToolTab.pages : EditorToolTab.filters,
+    );
+  }
+
+  /// 2. ميزة استيراد الصور مع خيار التحرير والفلاتر أو الدمج متعدد الصفحات
   Future<void> _importImages() async {
     try {
       final List<XFile> images = await _picker.pickMultiImage(imageQuality: 88);
       if (images.isEmpty) return;
 
-      setState(() => _isLoading = true);
       final now = DateTime.now();
 
-      for (int i = 0; i < images.length; i++) {
-        final img = images[i];
-        final bytes = await img.readAsBytes();
-        final docName = 'CamScanner ${_formatDateTime(now)}${images.length > 1 ? '_${i + 1}' : ''}';
-        final id = '${now.microsecondsSinceEpoch}_$i';
-
-        _allItems.insert(0, {
-          'id': id,
-          'name': docName,
-          'category': 'الصور',
-          'addedAt': now.toIso8601String(),
-          'pageCount': 1,
-          'thumbnail': base64.encode(bytes),
-          'data': base64.encode(bytes),
-          'sourcePath': img.path,
-          'size': bytes.length,
-        });
+      if (images.length == 1) {
+        final bytes = await images.first.readAsBytes();
+        await _openEditorAndSave(
+          initialPages: [
+            DocumentPageDraft(
+              id: now.microsecondsSinceEpoch.toString(),
+              sourceBytes: bytes,
+              filter: ScanFilterMode.original,
+            ),
+          ],
+          initialTitle: 'صورة ${_formatDateTime(now)}',
+          category: 'الصور',
+        );
+        return;
       }
 
-      await _saveItemsToHive();
-      _applyFilter();
+      if (!mounted) return;
+      final groupAsOne = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: Text('تم اختيار ${images.length} صور'),
+            content: const Text('هل تريد دمجها في مستند واحد متعدد الصفحات أم حفظ كل صورة بشكل منفصل؟'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('حفظ كل صورة منفصلة'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('دمج في مستند واحد'),
+              ),
+            ],
+          ),
+        ),
+      );
 
-      if (mounted) {
-        setState(() => _isLoading = false);
-        _showSuccessSnackbar('تم استيراد ${images.length} صورة وحفظها محلياً.');
+      if (groupAsOne == null || !mounted) return;
+
+      if (groupAsOne) {
+        final drafts = <DocumentPageDraft>[];
+        for (int i = 0; i < images.length; i++) {
+          final bytes = await images[i].readAsBytes();
+          if (bytes.isNotEmpty) {
+            drafts.add(
+              DocumentPageDraft(
+                id: '${now.microsecondsSinceEpoch}_$i',
+                sourceBytes: bytes,
+                filter: ScanFilterMode.original,
+              ),
+            );
+          }
+        }
+        await _openEditorAndSave(
+          initialPages: drafts,
+          initialTitle: 'صور مجمعة ${_formatDateTime(now)}',
+          category: 'مسح متعدد',
+        );
+      } else {
+        setState(() => _isLoading = true);
+        for (int i = 0; i < images.length; i++) {
+          final img = images[i];
+          final bytes = await img.readAsBytes();
+          final docName = 'صورة ${_formatDateTime(now)}_${i + 1}';
+          final id = '${now.microsecondsSinceEpoch}_$i';
+
+          _allItems.insert(0, {
+            'id': id,
+            'name': docName,
+            'category': 'الصور',
+            'addedAt': now.toIso8601String(),
+            'pageCount': 1,
+            'thumbnail': base64.encode(bytes),
+            'data': base64.encode(bytes),
+            'pages': [base64.encode(bytes)],
+            'sourcePath': img.path,
+            'size': bytes.length,
+          });
+        }
+
+        await _saveItemsToHive();
+        _applyFilter();
+
+        if (mounted) {
+          setState(() => _isLoading = false);
+          _showSuccessSnackbar('تم استيراد ${images.length} صورة وحفظها محلياً.');
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -289,30 +573,32 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       setState(() => _isLoading = true);
 
       final frontBytes = await front.readAsBytes();
-      final now = DateTime.now();
-      final docName = 'بطاقة ID - ${_formatDateTime(now)}';
-      final id = now.microsecondsSinceEpoch.toString();
-
-      _allItems.insert(0, {
-        'id': id,
-        'name': docName,
-        'category': 'بطاقة ID',
-        'addedAt': now.toIso8601String(),
-        'pageCount': back != null ? 2 : 1,
-        'thumbnail': base64.encode(frontBytes),
-        'data': base64.encode(frontBytes),
-        'sourcePath': front.path,
-        'size': frontBytes.length,
-        'hasBackSide': back != null,
-      });
-
-      await _saveItemsToHive();
-      _applyFilter();
-
-      if (mounted) {
-        setState(() => _isLoading = false);
-        _showSuccessSnackbar('تم مسح بطاقة الهوية وحفظها في الحقيبة بنجاح.');
+      final Uint8List cardBytes;
+      if (back != null) {
+        final backBytes = await back.readAsBytes();
+        cardBytes = await DocumentScannerService.combineIdCardImages(
+          frontBytes,
+          backBytes,
+        );
+      } else {
+        cardBytes = frontBytes;
       }
+
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      final now = DateTime.now();
+      await _openEditorAndSave(
+        initialPages: [
+          DocumentPageDraft(
+            id: now.microsecondsSinceEpoch.toString(),
+            sourceBytes: cardBytes,
+            filter: ScanFilterMode.autoEnhance,
+          ),
+        ],
+        initialTitle: 'بطاقة ID - ${_formatDateTime(now)}',
+        category: 'بطاقة ID',
+      );
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -405,16 +691,23 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     );
   }
 
-  /// 6. ميزة Solver AI (المساعد الذكي للمستندات)
-  Future<void> _openAiSolver() async {
-    showModalBottomSheet(
+  /// 6. ميزة التوقيع الإلكتروني وطمس البيانات الحساسة (Mosaic)
+  Future<void> _openSignatureAndRedactionSheet() async {
+    final imageDocs = _allItems.where((item) {
+      final cat = (item['category'] ?? '').toString();
+      final name = (item['name'] ?? '').toString().toLowerCase();
+      return !cat.contains('PDF') &&
+          !name.endsWith('.pdf') &&
+          _extractItemPageBytes(item).isNotEmpty;
+    }).toList();
+
+    final choice = await showModalBottomSheet<String>(
       context: context,
-      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) => Directionality(
         textDirection: TextDirection.rtl,
         child: Container(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -423,57 +716,162 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              const Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF10B981), size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Solver AI - المساعد الذكي', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                        Text('تحليل وتلخيص المستندات وتقارير سوداتل تلقائياً', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      ],
-                    ),
+                  Icon(Icons.draw_rounded, color: Color(0xFF0369A1), size: 24),
+                  SizedBox(width: 10),
+                  Text(
+                    'التوقيع الإلكتروني وطمس البيانات',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
-              const Divider(height: 30),
+              const SizedBox(height: 12),
+              if (imageDocs.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.edit_document, color: Color(0xFF0284C7)),
+                  title: const Text('توقيع أو طمس أحدث مستند محفوظ'),
+                  subtitle: Text(imageDocs.first['name']?.toString() ?? ''),
+                  onTap: () => Navigator.pop(sheetCtx, 'latest'),
+                ),
               ListTile(
-                leading: const Icon(Icons.summarize_rounded, color: Color(0xFF3B82F6)),
-                title: const Text('تلخيص أحدث مستند ممسوح', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                subtitle: const Text('استخراج النقاط الرئيسية وجداول البيانات آلياً', style: TextStyle(fontSize: 12)),
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  _showSuccessSnackbar('جاري تحليل وتلخيص المستند الأخير...');
-                },
+                leading: const Icon(Icons.photo_library_rounded, color: Color(0xFF10B981)),
+                title: const Text('اختيار صورة من المعرض للتوقيع والطمس'),
+                onTap: () => Navigator.pop(sheetCtx, 'gallery'),
               ),
               ListTile(
-                leading: const Icon(Icons.table_view_rounded, color: Color(0xFF10B981)),
-                title: const Text('استخراج جداول الصيانة والمولدات', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                subtitle: const Text('تحويل الصور الممسوحة إلى بيانات منظمة', style: TextStyle(fontSize: 12)),
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  _showSuccessSnackbar('تم تجهيز أداة استخراج الجداول الذكية.');
-                },
+                leading: const Icon(Icons.note_add_rounded, color: Color(0xFF8B5CF6)),
+                title: const Text('إنشاء صفحة توقيع بيضاء جديدة'),
+                onTap: () => Navigator.pop(sheetCtx, 'blank'),
               ),
-              const SizedBox(height: 16),
             ],
           ),
         ),
       ),
     );
+
+    if (choice == null || !mounted) return;
+    final now = DateTime.now();
+
+    if (choice == 'latest' && imageDocs.isNotEmpty) {
+      await _editExistingImageItem(
+        imageDocs.first,
+        initialTab: EditorToolTab.signature,
+      );
+    } else if (choice == 'gallery') {
+      final XFile? picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 90,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      await _openEditorAndSave(
+        initialPages: [
+          DocumentPageDraft(
+            id: now.microsecondsSinceEpoch.toString(),
+            sourceBytes: bytes,
+            filter: ScanFilterMode.original,
+          ),
+        ],
+        initialTitle: 'مستند موقع ${_formatDateTime(now)}',
+        category: 'توقيع ومستند',
+        initialTab: EditorToolTab.signature,
+      );
+    } else if (choice == 'blank') {
+      final blank = await DocumentScannerService.createBlankSignatureCanvas();
+      await _openEditorAndSave(
+        initialPages: [
+          DocumentPageDraft(
+            id: now.microsecondsSinceEpoch.toString(),
+            sourceBytes: blank,
+            filter: ScanFilterMode.original,
+          ),
+        ],
+        initialTitle: 'توقيع ${_formatDateTime(now)}',
+        category: 'توقيع ومستند',
+        initialTab: EditorToolTab.signature,
+      );
+    }
+  }
+
+  Future<void> _editExistingImageItem(
+    Map<String, dynamic> item, {
+    EditorToolTab initialTab = EditorToolTab.filters,
+  }) async {
+    final pageBytesList = _extractItemPageBytes(item);
+    if (pageBytesList.isEmpty) {
+      _showErrorSnackbar('هذا العنصر لا يحتوي على صور قابلة للتحرير.');
+      return;
+    }
+
+    final drafts = <DocumentPageDraft>[];
+    for (int i = 0; i < pageBytesList.length; i++) {
+      drafts.add(
+        DocumentPageDraft(
+          id: '${item['id']}_$i',
+          sourceBytes: pageBytesList[i],
+          filter: ScanFilterMode.original,
+        ),
+      );
+    }
+
+    await _openEditorAndSave(
+      initialPages: drafts,
+      initialTitle: item['name']?.toString() ?? 'مستند',
+      category: item['category']?.toString() ?? 'مسح ضوئي',
+      initialTab: initialTab,
+      replaceItemId: item['id']?.toString(),
+    );
+  }
+
+  /// تحويل أي مستند صور إلى ملف PDF حقيقي وحفظه في الحقيبة
+  Future<void> _convertItemToPdf(Map<String, dynamic> item) async {
+    final pages = _extractItemPageBytes(item);
+    if (pages.isEmpty) {
+      _showErrorSnackbar('لا توجد صور لتحويلها إلى PDF.');
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final pdfBytes = await DocumentScannerService.createPdfFromPages(pages);
+      final now = DateTime.now();
+      final baseName = (item['name']?.toString() ?? 'مستند')
+          .replaceAll(RegExp(r'\.(png|jpg|jpeg|pdf)$', caseSensitive: false), '');
+      _allItems.insert(0, {
+        'id': now.microsecondsSinceEpoch.toString(),
+        'name': '$baseName.pdf',
+        'category': 'ملفات PDF',
+        'addedAt': now.toIso8601String(),
+        'pageCount': pages.length,
+        'thumbnail': base64.encode(pages.first),
+        'data': base64.encode(pdfBytes),
+        'extension': 'pdf',
+        'size': pdfBytes.length,
+      });
+      await _saveItemsToHive();
+      _applyFilter();
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _showSuccessSnackbar('تم تحويل المستند إلى PDF (${pages.length} صفحة) وحفظه.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _showErrorSnackbar('تعذر التحويل إلى PDF: $e');
+      }
+    }
   }
 
   /// 7. ميزة أدوات PDF (PDF Tools)
   Future<void> _openPdfTools() async {
+    final convertibleDocs = _allItems.where((item) {
+      final cat = (item['category'] ?? '').toString();
+      final name = (item['name'] ?? '').toString().toLowerCase();
+      return !cat.contains('PDF') &&
+          !name.endsWith('.pdf') &&
+          _extractItemPageBytes(item).isNotEmpty;
+    }).toList();
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -493,10 +891,20 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                 children: [
                   Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF4444), size: 24),
                   SizedBox(width: 10),
-                  Text('أدوات PDF المتقدمة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text('أدوات PDF', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 16),
+              if (convertibleDocs.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFF00A896)),
+                  title: const Text('تحويل أحدث مستند ممسوح إلى PDF'),
+                  subtitle: Text(convertibleDocs.first['name']?.toString() ?? ''),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    _convertItemToPdf(convertibleDocs.first);
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.file_open_rounded, color: Color(0xFFEF4444)),
                 title: const Text('استيراد ملف PDF وعرضه'),
@@ -523,7 +931,16 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
 
   /// 8. عرض الكل وفلترة الفئات
   Future<void> _openAllCategoriesSheet() async {
-    final categories = ['الكل', 'مسح ضوئي', 'ملفات PDF', 'الصور', 'بطاقة ID', 'استخراج النص'];
+    final categories = [
+      'الكل',
+      'مسح ضوئي',
+      'مسح متعدد',
+      'ملفات PDF',
+      'الصور',
+      'بطاقة ID',
+      'توقيع ومستند',
+      'استخراج النص',
+    ];
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -613,30 +1030,76 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       return;
     }
 
-    // إذا كان صورة أو مسح ضوئي
+    // إذا كان صورة أو مستند متعدد الصفحات
+    final pageList = _extractItemPageBytes(item);
+    final displayPages = pageList.isNotEmpty ? pageList : [bytes];
+    int activePage = 0;
+
     await showDialog(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: Stack(
-          alignment: Alignment.topRight,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: InteractiveViewer(
-                child: Image.memory(bytes!, fit: BoxFit.contain),
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.all(14),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 640, maxHeight: 680),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          displayPages.length > 1
+                              ? 'صفحة ${activePage + 1} من ${displayPages.length}'
+                              : (item['name']?.toString() ?? 'معاينة المستند'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton.icon(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _editExistingImageItem(item);
+                              },
+                              icon: const Icon(Icons.edit_rounded, color: Colors.lightBlueAccent, size: 18),
+                              label: const Text('تحرير / توقيع', style: TextStyle(color: Colors.lightBlueAccent, fontSize: 12)),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded, color: Colors.white, size: 24),
+                              onPressed: () => Navigator.pop(ctx),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    Expanded(
+                      child: PageView.builder(
+                        itemCount: displayPages.length,
+                        onPageChanged: (idx) => setDialogState(() => activePage = idx),
+                        itemBuilder: (_, idx) => InteractiveViewer(
+                          child: Image.memory(displayPages[idx], fit: BoxFit.contain),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            IconButton(
-              icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
-              onPressed: () => Navigator.pop(ctx),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -658,70 +1121,55 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     );
   }
 
-  /// مشاركة المستند
+  /// مشاركة المستند (كمرفق ملف حقيقي عند توفره)
   Future<void> _shareItem(Map<String, dynamic> item) async {
     try {
       final path = item['sourcePath']?.toString();
       if (path != null && await File(path).exists()) {
         await SharePlus.instance.share(
           ShareParams(
+            files: [XFile(path)],
             text: 'مستند: ${item['name']}',
             subject: item['name']?.toString(),
           ),
         );
-      } else {
+        return;
+      }
+
+      final encoded = item['data']?.toString();
+      if (encoded != null && encoded.isNotEmpty) {
+        final bytes = base64.decode(encoded);
+        final tempDir = await getTemporaryDirectory();
+        final isPdf = (item['category'] ?? '').toString().contains('PDF') ||
+            (item['name'] ?? '').toString().toLowerCase().endsWith('.pdf');
+        final ext = isPdf ? 'pdf' : 'png';
+        final safeName = (item['name']?.toString() ?? 'document')
+            .replaceAll(RegExp(r'[^\w\u0600-\u06FF\-\. ]'), '_');
+        final fileName = safeName.toLowerCase().endsWith('.$ext')
+            ? safeName
+            : '$safeName.$ext';
+        final tempFile = File('${tempDir.path}${Platform.pathSeparator}$fileName');
+        await tempFile.writeAsBytes(bytes, flush: true);
+
         await SharePlus.instance.share(
           ShareParams(
-            text: 'مستند محفوظ: ${item['name']}\nتاريخ الإنشاء: ${item['addedAt']}',
+            files: [XFile(tempFile.path)],
+            text: 'مستند: ${item['name']}',
             subject: item['name']?.toString(),
           ),
         );
+        return;
       }
+
+      await SharePlus.instance.share(
+        ShareParams(
+          text: 'مستند محفوظ: ${item['name']}\n${item['notes'] ?? ''}',
+          subject: item['name']?.toString(),
+        ),
+      );
     } catch (e) {
       _showErrorSnackbar('تعذرت المشاركة: $e');
     }
-  }
-
-  /// تحويل أو تصدير إلى Word / نص
-  Future<void> _exportToWord(Map<String, dynamic> item) async {
-    showDialog(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
-            children: [
-              Icon(Icons.description_rounded, color: Color(0xFF2563EB)),
-              SizedBox(width: 8),
-              Text('تصدير المستند إلى Word', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          content: Text(
-            'سيتم تصدير مستند "${item['name']}" واستخراج النصوص المكتوبة بصيغة مستند وورد قابلة للتعديل والمشاركة.',
-            style: const TextStyle(fontSize: 13, height: 1.4),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء'),
-            ),
-            ElevatedButton.icon(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                _showSuccessSnackbar('تم تحويل المستند وجاري حفظ نسخة Word.');
-              },
-              icon: const Icon(Icons.download_rounded, size: 18),
-              label: const Text('تصدير الآن'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   /// حذف المستند المحدد
@@ -953,14 +1401,32 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     );
   }
 
-  /// 2. بناء شبكة الأدوات السريعة (8 أدوات كما في الصورة)
+  /// 2. بناء شبكة الأدوات السريعة (8 أدوات متكاملة)
   Widget _buildQuickToolsGrid(bool isDark) {
     final tools = [
       _QuickToolItem(
-        title: 'المسح الضوئي',
+        title: 'مسح ضوئي',
         icon: Icons.document_scanner_outlined,
         color: const Color(0xFF00A896),
         onTap: _scanDocument,
+      ),
+      _QuickToolItem(
+        title: 'مسح متعدد',
+        icon: Icons.collections_rounded,
+        color: const Color(0xFF0284C7),
+        onTap: _batchScanDocuments,
+      ),
+      _QuickToolItem(
+        title: 'بطاقة ID',
+        icon: Icons.badge_rounded,
+        color: const Color(0xFF00B4D8),
+        onTap: _scanIdCard,
+      ),
+      _QuickToolItem(
+        title: 'توقيع وطمس',
+        icon: Icons.draw_rounded,
+        color: const Color(0xFF8B5CF6),
+        onTap: _openSignatureAndRedactionSheet,
       ),
       _QuickToolItem(
         title: 'أدوات PDF',
@@ -981,28 +1447,10 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
         onTap: _importFiles,
       ),
       _QuickToolItem(
-        title: 'بطاقة ID',
-        icon: Icons.badge_rounded,
-        color: const Color(0xFF00B4D8),
-        onTap: _scanIdCard,
-      ),
-      _QuickToolItem(
         title: 'استخراج النص',
         icon: Icons.text_fields_rounded,
         color: const Color(0xFF10B981),
         onTap: _extractTextDialog,
-      ),
-      _QuickToolItem(
-        title: 'Solver AI',
-        icon: Icons.auto_awesome_rounded,
-        color: const Color(0xFF059669),
-        onTap: _openAiSolver,
-      ),
-      _QuickToolItem(
-        title: 'الكل',
-        icon: Icons.grid_view_rounded,
-        color: const Color(0xFF8B5CF6),
-        onTap: _openAllCategoriesSheet,
       ),
     ];
 
@@ -1338,7 +1786,7 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
 
           const Divider(height: 1, thickness: 0.8),
 
-          // شريط الأزرار والإجراءات السريعة بالأسفل (مشاركة، إلى Word، عرض)
+          // شريط الأزرار والإجراءات السريعة بالأسفل
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
@@ -1350,13 +1798,24 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                   onTap: () => _shareItem(item),
                   isDark: isDark,
                 ),
-                _buildActionButton(
-                  icon: Icons.auto_awesome_outlined,
-                  label: 'إلى Word',
-                  color: const Color(0xFF00A896),
-                  onTap: () => _exportToWord(item),
-                  isDark: isDark,
-                ),
+                if (!(item['category'] ?? '').toString().contains('PDF') &&
+                    !(item['name'] ?? '').toString().toLowerCase().endsWith('.pdf') &&
+                    _extractItemPageBytes(item).isNotEmpty) ...[
+                  _buildActionButton(
+                    icon: Icons.draw_rounded,
+                    label: 'تحرير',
+                    color: const Color(0xFF0284C7),
+                    onTap: () => _editExistingImageItem(item),
+                    isDark: isDark,
+                  ),
+                  _buildActionButton(
+                    icon: Icons.picture_as_pdf_rounded,
+                    label: 'PDF',
+                    color: const Color(0xFF00A896),
+                    onTap: () => _convertItemToPdf(item),
+                    isDark: isDark,
+                  ),
+                ],
                 _buildActionButton(
                   icon: Icons.visibility_outlined,
                   label: 'عرض',
