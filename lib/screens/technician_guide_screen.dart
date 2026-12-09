@@ -39,8 +39,6 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
     ).then((_) => setState(() {}));
   }
 
-
-
   @override
   Widget build(BuildContext context) {
     final primaryColor = context.appPrimaryColor;
@@ -53,10 +51,7 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
         appBar: AppBar(
           title: const Text(
             'دليل الفني',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 20,
-            ),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
           ),
           centerTitle: true,
           elevation: 0,
@@ -66,7 +61,6 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.pop(context),
           ),
-
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -75,8 +69,12 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
                 builder: (context, allGuides, _) {
                   final filtered = allGuides.where((g) {
                     if (_searchQuery.isEmpty) return true;
-                    return g.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-                        g.category.toLowerCase().contains(_searchQuery.toLowerCase());
+                    return g.title.toLowerCase().contains(
+                          _searchQuery.toLowerCase(),
+                        ) ||
+                        g.category.toLowerCase().contains(
+                          _searchQuery.toLowerCase(),
+                        );
                   }).toList();
 
                   return Column(
@@ -85,14 +83,16 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                         child: TextField(
-                          onChanged: (val) => setState(() => _searchQuery = val),
+                          onChanged: (val) =>
+                              setState(() => _searchQuery = val),
                           decoration: InputDecoration(
                             hintText: 'بحث في أدلة وكتالوجات الفني...',
                             prefixIcon: const Icon(Icons.search, size: 20),
                             suffixIcon: _searchQuery.isNotEmpty
                                 ? IconButton(
                                     icon: const Icon(Icons.clear, size: 18),
-                                    onPressed: () => setState(() => _searchQuery = ''),
+                                    onPressed: () =>
+                                        setState(() => _searchQuery = ''),
                                   )
                                 : null,
                             filled: true,
@@ -103,17 +103,21 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: context.borderColor),
+                              borderSide: BorderSide(
+                                color: context.borderColor,
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: context.borderColor),
+                              borderSide: BorderSide(
+                                color: context.borderColor,
+                              ),
                             ),
                           ),
                         ),
                       ),
 
-                      // شبكة الأدلة والملفات (2 عمود) مطابقة تماماً للصورة 3
+                      // تتكيف شبكة الأدلة مع عرض الشاشة ومساحة النافذة.
                       Expanded(
                         child: RefreshIndicator(
                           onRefresh: () async {
@@ -122,20 +126,29 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
                           },
                           child: filtered.isEmpty
                               ? ListView(
-                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
                                   children: [
                                     SizedBox(
-                                      height: MediaQuery.of(context).size.height * 0.45,
+                                      height:
+                                          MediaQuery.of(context).size.height *
+                                          0.45,
                                       child: Center(
                                         child: Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 32,
+                                          ),
                                           child: Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
                                               Container(
-                                                padding: const EdgeInsets.all(18),
+                                                padding: const EdgeInsets.all(
+                                                  18,
+                                                ),
                                                 decoration: BoxDecoration(
-                                                  color: primaryColor.withValues(alpha: 0.1),
+                                                  color: primaryColor
+                                                      .withValues(alpha: 0.1),
                                                   shape: BoxShape.circle,
                                                 ),
                                                 child: Icon(
@@ -152,7 +165,8 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
                                                 style: TextStyle(
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.bold,
-                                                  color: context.textPrimaryColor,
+                                                  color:
+                                                      context.textPrimaryColor,
                                                 ),
                                                 textAlign: TextAlign.center,
                                               ),
@@ -163,7 +177,8 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
                                                     : 'جرّب البحث بكلمة أو تصنيف آخر.',
                                                 style: TextStyle(
                                                   fontSize: 12.5,
-                                                  color: context.textSecondaryColor,
+                                                  color: context
+                                                      .textSecondaryColor,
                                                 ),
                                                 textAlign: TextAlign.center,
                                               ),
@@ -174,20 +189,28 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
                                     ),
                                   ],
                                 )
-                              : GridView.builder(
-                                  padding: const EdgeInsets.all(14),
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
-                                    crossAxisSpacing: 14,
-                                    mainAxisSpacing: 14,
-                                    childAspectRatio: 1.15,
-                                  ),
-                                  itemCount: filtered.length,
-                                  itemBuilder: (context, index) {
-                                    final guide = filtered[index];
-                                    return _buildGuideCard(guide, primaryColor);
+                              : LayoutBuilder(
+                                  builder: (context, _) {
+                                    return GridView.builder(
+                                      padding: const EdgeInsets.all(14),
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      gridDelegate:
+                                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                                            maxCrossAxisExtent: 420,
+                                            mainAxisExtent: 230,
+                                            crossAxisSpacing: 14,
+                                            mainAxisSpacing: 14,
+                                          ),
+                                      itemCount: filtered.length,
+                                      itemBuilder: (context, index) {
+                                        final guide = filtered[index];
+                                        return _buildGuideCard(
+                                          guide,
+                                          primaryColor,
+                                        );
+                                      },
+                                    );
                                   },
                                 ),
                         ),
@@ -234,7 +257,10 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
               children: [
                 if (guide.isDownloaded)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFECFDF5),
                       borderRadius: BorderRadius.circular(12),
@@ -242,7 +268,11 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.check_circle, size: 12, color: Color(0xFF10B981)),
+                        Icon(
+                          Icons.check_circle,
+                          size: 12,
+                          color: Color(0xFF10B981),
+                        ),
                         SizedBox(width: 4),
                         Text(
                           'محمل',
@@ -263,7 +293,10 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
                   ),
                 if (guide.hasPdf)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.red.shade50,
                       borderRadius: BorderRadius.circular(6),
@@ -300,10 +333,16 @@ class _TechnicianGuideScreenState extends State<TechnicianGuideScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.description_outlined, size: 13, color: context.textSecondaryColor),
+                Icon(
+                  Icons.description_outlined,
+                  size: 13,
+                  color: context.textSecondaryColor,
+                ),
                 const SizedBox(width: 4),
                 Text(
-                  guide.hasPdf ? guide.formattedSize : '${guide.pageCount} صفحة',
+                  guide.hasPdf
+                      ? guide.formattedSize
+                      : '${guide.pageCount} صفحة',
                   style: TextStyle(
                     fontSize: 11,
                     color: context.textSecondaryColor,

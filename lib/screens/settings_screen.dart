@@ -279,8 +279,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 14),
 
                     // مجموعة الألوان
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         const Text(
                           'مجموعة ألوان التطبيق:',
@@ -525,20 +528,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.verified_rounded,
-                    color: primary,
-                    size: 18,
-                  ),
+                  Icon(Icons.verified_rounded, color: primary, size: 18),
                   const SizedBox(width: 8),
-                  Text(
-                    'الإصدار المثبت حالياً:',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: context.textSecondaryColor,
+                  Expanded(
+                    child: Text(
+                      'الإصدار المثبت حالياً:',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.textSecondaryColor,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -641,7 +643,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
-              height: 44,
+              height: 48,
               child: OutlinedButton.icon(
                 onPressed: () => UpdateService.openReleasesPage(context),
                 icon: Icon(Icons.open_in_new_rounded, size: 18, color: primary),
@@ -826,6 +828,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
             const Divider(height: 24, thickness: 1),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: context.appPrimaryColor.withValues(alpha: 0.35),
+                      width: 2,
+                    ),
+                  ),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'lib/assets/ibrahim.jpeg',
+                      key: const Key('settings_owner_photo'),
+                      width: 68,
+                      height: 68,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 68,
+                        height: 68,
+                        color: context.appPrimaryColor.withValues(alpha: 0.12),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.person_rounded,
+                          color: context.appPrimaryColor,
+                          size: 32,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'إبراهيم',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: context.textPrimaryColor,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'مطور تطبيق دليل المواقع',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.textSecondaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             Text(
               'تطبيق دليل المواقع لتنظيم ومتابعة المواقع والورش الميدانية وأرقام التواصل وجداول صيانة المولدات، مع حفظ البيانات محلياً ومزامنتها عبر السحابة.',
               style: TextStyle(
@@ -868,12 +929,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  'تواصل معنا عبر واتساب',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: context.textPrimaryColor,
+                Expanded(
+                  child: Text(
+                    'تواصل معنا عبر واتساب',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: context.textPrimaryColor,
+                    ),
                   ),
                 ),
               ],
@@ -1054,12 +1119,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  'أرقام الدعم الفني المباشر',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: titleColor,
+                Expanded(
+                  child: Text(
+                    'أرقام الدعم الفني المباشر',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: titleColor,
+                    ),
                   ),
                 ),
               ],
@@ -1071,12 +1140,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Support Phone 1: Call 0120121921
+            // Support Phone 1: Call 0127848683
             _buildContactRow(
               title: 'رقم الاتصال المباشر والدعم الفني',
-              number: '0120121921',
-              onCallPressed: () => _callNumber('0120121921'),
-              onSmsPressed: () => _smsNumber('0120121921'),
+              number: '0127848683',
+              onCallPressed: () => _callNumber('0127848683'),
+              onSmsPressed: () => _smsNumber('0127848683'),
             ),
             const SizedBox(height: 12),
 
@@ -1100,6 +1169,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required VoidCallback onSmsPressed,
   }) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final isCompact = MediaQuery.sizeOf(context).width < 520;
+    final contactInfo = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          number,
+          style: TextStyle(
+            fontSize: 16,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
+            color: isDarkMode ? Colors.white : const Color(0xFF334155),
+          ),
+        ),
+      ],
+    );
+    final contactActions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'إرسال رسالة SMS',
+          onPressed: onSmsPressed,
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xFFEFF6FF),
+            foregroundColor: const Color(0xFF3B82F6),
+            shape: const CircleBorder(),
+          ),
+          icon: const Icon(Icons.sms_outlined, size: 20),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          tooltip: 'اتصال هاتفي مباشر',
+          onPressed: onCallPressed,
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xFFECFDF5),
+            foregroundColor: const Color(0xFF10B981),
+            shape: const CircleBorder(),
+          ),
+          icon: const Icon(Icons.phone_forwarded, size: 20),
+        ),
+      ],
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1111,79 +1227,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           width: 1,
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: isCompact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  number,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1,
-                    color: isDarkMode ? Colors.white : const Color(0xFF334155),
-                  ),
+                contactInfo,
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: contactActions,
                 ),
               ],
+            )
+          : Row(
+              children: [
+                Expanded(child: contactInfo),
+                contactActions,
+              ],
             ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // SMS Button
-              Tooltip(
-                message: 'إرسال رسالة SMS',
-                child: InkWell(
-                  onTap: onSmsPressed,
-                  borderRadius: BorderRadius.circular(30),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEFF6FF),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.sms_outlined,
-                      color: Color(0xFF3B82F6),
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // Call Button
-              Tooltip(
-                message: 'اتصال هاتفى مباشر',
-                child: InkWell(
-                  onTap: onCallPressed,
-                  borderRadius: BorderRadius.circular(30),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFECFDF5),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.phone_forwarded,
-                      color: Color(0xFF10B981),
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

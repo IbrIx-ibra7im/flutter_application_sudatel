@@ -1107,7 +1107,10 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
 
       final bytes = await file.xFile.readAsBytes();
       if (bytes.isEmpty) {
-        _showMessage('الملف المختار فارغ ولا يحتوي على بيانات.', success: false);
+        _showMessage(
+          'الملف المختار فارغ ولا يحتوي على بيانات.',
+          success: false,
+        );
         return;
       }
 
@@ -1195,7 +1198,7 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
               ],
             ),
             content: SizedBox(
-              width: 650,
+              width: double.infinity,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1212,32 +1215,37 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                         ),
                       ),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildDialogStat(
-                            title: 'الورش الجاهزة',
-                            value: '${importResult.workshops.length}',
-                            color: const Color(0xFF107C41),
+                          Expanded(
+                            child: _buildDialogStat(
+                              title: 'الورش الجاهزة',
+                              value: '${importResult.workshops.length}',
+                              color: const Color(0xFF107C41),
+                            ),
                           ),
                           Container(
                             height: 30,
                             width: 1,
                             color: context.borderColor,
                           ),
-                          _buildDialogStat(
-                            title: 'المناطق المكتشفة',
-                            value: '${importResult.detectedRegions.length}',
-                            color: context.appPrimaryColor,
+                          Expanded(
+                            child: _buildDialogStat(
+                              title: 'المناطق المكتشفة',
+                              value: '${importResult.detectedRegions.length}',
+                              color: context.appPrimaryColor,
+                            ),
                           ),
                           Container(
                             height: 30,
                             width: 1,
                             color: context.borderColor,
                           ),
-                          _buildDialogStat(
-                            title: 'إجمالي الصفوف',
-                            value: '${importResult.totalRows}',
-                            color: context.textPrimaryColor,
+                          Expanded(
+                            child: _buildDialogStat(
+                              title: 'إجمالي الصفوف',
+                              value: '${importResult.totalRows}',
+                              color: context.textPrimaryColor,
+                            ),
                           ),
                         ],
                       ),
@@ -1268,7 +1276,9 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                                 decoration: BoxDecoration(
                                   color: context.chipBgColor,
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: context.borderColor),
+                                  border: Border.all(
+                                    color: context.borderColor,
+                                  ),
                                 ),
                                 child: Text(
                                   reg,
@@ -1292,7 +1302,9 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                           color: const Color(0xFFFEF3C7),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: const Color(0xFFF59E0B).withValues(alpha: 0.5),
+                            color: const Color(
+                              0xFFF59E0B,
+                            ).withValues(alpha: 0.5),
                           ),
                         ),
                         child: Column(
@@ -1317,7 +1329,9 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                               ],
                             ),
                             const SizedBox(height: 4),
-                            ...importResult.warnings.take(3).map(
+                            ...importResult.warnings
+                                .take(3)
+                                .map(
                                   (w) => Text(
                                     '• $w',
                                     style: const TextStyle(
@@ -1366,8 +1380,9 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                               children: [
                                 CircleAvatar(
                                   radius: 14,
-                                  backgroundColor: const Color(0xFF107C41)
-                                      .withValues(alpha: 0.12),
+                                  backgroundColor: const Color(
+                                    0xFF107C41,
+                                  ).withValues(alpha: 0.12),
                                   child: const Icon(
                                     Icons.business_center_rounded,
                                     size: 14,
@@ -1377,7 +1392,8 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         w.workshop,
@@ -1398,11 +1414,15 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                                   ),
                                 ),
                                 if (w.guard1.isNotEmpty)
-                                  Text(
-                                    'حارس: ${w.guard1}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: context.textSecondaryColor,
+                                  Flexible(
+                                    child: Text(
+                                      'حارس: ${w.guard1}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: context.textSecondaryColor,
+                                      ),
                                     ),
                                   ),
                               ],
@@ -1438,8 +1458,8 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                       value: syncWithCloud && SupabaseSyncService.isConfigured,
                       onChanged: SupabaseSyncService.isConfigured
                           ? (val) => setDialogState(
-                                () => syncWithCloud = val ?? true,
-                              )
+                              () => syncWithCloud = val ?? true,
+                            )
                           : null,
                     ),
                   ],
@@ -1537,22 +1557,25 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
   Future<void> _downloadExcelTemplate() async {
     try {
       final bytes = WorkshopExcelService.generateWorkshopCsvTemplate();
-      final dir = await getDownloadsDirectory() ??
+      final dir =
+          await getDownloadsDirectory() ??
           await getApplicationDocumentsDirectory();
       const fileName = 'نموذج_استيراد_الورش.csv';
       final file = File('${dir.path}/$fileName');
       await file.writeAsBytes(bytes);
 
       if (mounted) {
-        _showMessage('تم حفظ نموذج الإكسل بنجاح في: ${file.path}', success: true);
+        _showMessage(
+          'تم حفظ نموذج الإكسل بنجاح في: ${file.path}',
+          success: true,
+        );
       }
 
       try {
         // ignore: deprecated_member_use
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: 'قالب إكسل فارغ جاهز لتعبئة بيانات الورش واستيرادها',
-        );
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: 'قالب إكسل فارغ جاهز لتعبئة بيانات الورش واستيرادها');
       } catch (_) {}
     } catch (e) {
       if (mounted) {
@@ -1573,7 +1596,8 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
       final now = DateTime.now();
       final dateStr = '${now.year}_${now.month}_${now.day}';
       final fileName = 'ورش_العمل_$dateStr.csv';
-      final dir = await getDownloadsDirectory() ??
+      final dir =
+          await getDownloadsDirectory() ??
           await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/$fileName');
       await file.writeAsBytes(bytes);
@@ -1587,10 +1611,9 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
 
       try {
         // ignore: deprecated_member_use
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: 'تقرير ورش العمل والمواقع (${workshops.length} ورشة)',
-        );
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: 'تقرير ورش العمل والمواقع (${workshops.length} ورشة)');
       } catch (_) {}
     } catch (e) {
       if (mounted) {
@@ -1616,6 +1639,9 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
         ),
         Text(
           title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: context.textSecondaryColor),
         ),
       ],
@@ -1694,8 +1720,12 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
           LayoutBuilder(
             builder: (context, constraints) {
               final isNarrow = constraints.maxWidth < 600;
-              final colWidth3 = isNarrow ? constraints.maxWidth : (constraints.maxWidth - 20) / 3;
-              final colWidth2 = isNarrow ? constraints.maxWidth : (constraints.maxWidth - 10) / 2;
+              final colWidth3 = isNarrow
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 20) / 3;
+              final colWidth2 = isNarrow
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 10) / 2;
 
               return Wrap(
                 spacing: 10,
@@ -1927,7 +1957,9 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
               : context.inputFillColor,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isFeatured ? color.withValues(alpha: 0.4) : context.borderColor,
+            color: isFeatured
+                ? color.withValues(alpha: 0.4)
+                : context.borderColor,
             width: isFeatured ? 1.5 : 1,
           ),
         ),
@@ -2136,14 +2168,16 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
     final query = _workshopSearchQuery.trim().toLowerCase();
 
     final filtered = allWorkshops.where((w) {
-      final matchesQuery = query.isEmpty ||
+      final matchesQuery =
+          query.isEmpty ||
           w.workshop.toLowerCase().contains(query) ||
           w.id.toLowerCase().contains(query) ||
           w.area.toLowerCase().contains(query) ||
           w.name.toLowerCase().contains(query) ||
           w.guard1.toLowerCase().contains(query) ||
           w.guard2.toLowerCase().contains(query);
-      final matchesRegion = _selectedRegionFilter == 'الكل' ||
+      final matchesRegion =
+          _selectedRegionFilter == 'الكل' ||
           w.area.trim() == _selectedRegionFilter;
       return matchesQuery && matchesRegion;
     }).toList();
@@ -2249,7 +2283,8 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                     child: _buildRegionChip(
                       label: '$region ($count)',
                       isSelected: isSelected,
-                      onTap: () => setState(() => _selectedRegionFilter = region),
+                      onTap: () =>
+                          setState(() => _selectedRegionFilter = region),
                     ),
                   );
                 }),
@@ -2317,7 +2352,9 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
               // زر استيراد إكسل سريع
               IconButton(
                 style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xFF107C41).withValues(alpha: 0.12),
+                  backgroundColor: const Color(
+                    0xFF107C41,
+                  ).withValues(alpha: 0.12),
                   foregroundColor: const Color(0xFF107C41),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -2372,8 +2409,8 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                   Text(
                     _workshopSearchQuery.isEmpty
                         ? (_selectedRegionFilter != 'الكل'
-                            ? 'لا توجد ورش مسجلة في منطقة "$_selectedRegionFilter"'
-                            : 'لا توجد أي ورش مسجلة حالياً')
+                              ? 'لا توجد ورش مسجلة في منطقة "$_selectedRegionFilter"'
+                              : 'لا توجد أي ورش مسجلة حالياً')
                         : 'لا توجد ورش مطابقة للبحث "$_workshopSearchQuery"',
                     style: TextStyle(
                       color: context.textSecondaryColor,
@@ -2468,10 +2505,12 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: isSynced
-                                          ? const Color(0xFF10B981)
-                                              .withValues(alpha: 0.12)
-                                          : const Color(0xFFF97316)
-                                              .withValues(alpha: 0.12),
+                                          ? const Color(
+                                              0xFF10B981,
+                                            ).withValues(alpha: 0.12)
+                                          : const Color(
+                                              0xFFF97316,
+                                            ).withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Row(
@@ -2510,7 +2549,8 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
                                   color: context.textSecondaryColor,
                                 ),
                               ),
-                              if (w.guard1.isNotEmpty || w.guard2.isNotEmpty) ...[
+                              if (w.guard1.isNotEmpty ||
+                                  w.guard2.isNotEmpty) ...[
                                 const SizedBox(height: 2),
                                 Text(
                                   [
@@ -2578,9 +2618,7 @@ class _ControlPanelScreenState extends State<ControlPanelScreen> {
         decoration: BoxDecoration(
           color: isSelected ? primary : context.chipBgColor,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? primary : context.borderColor,
-          ),
+          border: Border.all(color: isSelected ? primary : context.borderColor),
         ),
         child: Text(
           label,

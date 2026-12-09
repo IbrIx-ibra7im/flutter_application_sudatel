@@ -5,12 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/document_scanner_service.dart';
 
 /// التبويبات المتاحة في محرر المستندات
-enum EditorToolTab {
-  filters,
-  signature,
-  redaction,
-  pages,
-}
+enum EditorToolTab { filters, signature, redaction, pages }
 
 /// نتيجة الحفظ المرجعة من شاشة تحرير المستند
 class DocumentEditorResult {
@@ -115,9 +110,7 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
     final rotatedStrokes = page.strokes
         .map(
           (s) => s.copyWith(
-            points: s.points
-                .map((pt) => Offset(1.0 - pt.dy, pt.dx))
-                .toList(),
+            points: s.points.map((pt) => Offset(1.0 - pt.dy, pt.dx)).toList(),
           ),
         )
         .toList();
@@ -146,15 +139,15 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
   void _applyFilterToAllPages() {
     final activeFilter = _currentPage.filter;
     setState(() {
-      _pages = _pages
-          .map((p) => p.copyWith(filter: activeFilter))
-          .toList();
+      _pages = _pages.map((p) => p.copyWith(filter: activeFilter)).toList();
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Directionality(
           textDirection: TextDirection.rtl,
-          child: Text('تم تطبيق فلتر "${activeFilter.label}" على جميع الصفحات (${_pages.length}).'),
+          child: Text(
+            'تم تطبيق فلتر "${activeFilter.label}" على جميع الصفحات (${_pages.length}).',
+          ),
         ),
         backgroundColor: const Color(0xFF10B981),
         behavior: SnackBarBehavior.floating,
@@ -261,12 +254,15 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                     SizedBox(width: 8),
                     Text(
                       'لوحة التوقيع الإلكتروني',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
                 content: SizedBox(
-                  width: 360,
+                  width: double.infinity,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -281,7 +277,10 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.grey.shade300, width: 1.5),
+                          border: Border.all(
+                            color: Colors.grey.shade300,
+                            width: 1.5,
+                          ),
                         ),
                         child: LayoutBuilder(
                           builder: (context, constraints) {
@@ -292,8 +291,10 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                             return GestureDetector(
                               onPanStart: (details) {
                                 final norm = Offset(
-                                  (details.localPosition.dx / boxSize.width).clamp(0.0, 1.0),
-                                  (details.localPosition.dy / boxSize.height).clamp(0.0, 1.0),
+                                  (details.localPosition.dx / boxSize.width)
+                                      .clamp(0.0, 1.0),
+                                  (details.localPosition.dy / boxSize.height)
+                                      .clamp(0.0, 1.0),
                                 );
                                 setDialogState(() {
                                   activeSigPoints = [norm];
@@ -302,19 +303,24 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                               onPanUpdate: (details) {
                                 if (activeSigPoints == null) return;
                                 final norm = Offset(
-                                  (details.localPosition.dx / boxSize.width).clamp(0.0, 1.0),
-                                  (details.localPosition.dy / boxSize.height).clamp(0.0, 1.0),
+                                  (details.localPosition.dx / boxSize.width)
+                                      .clamp(0.0, 1.0),
+                                  (details.localPosition.dy / boxSize.height)
+                                      .clamp(0.0, 1.0),
                                 );
                                 setDialogState(() {
                                   activeSigPoints!.add(norm);
                                 });
                               },
                               onPanEnd: (_) {
-                                if (activeSigPoints != null && activeSigPoints!.isNotEmpty) {
+                                if (activeSigPoints != null &&
+                                    activeSigPoints!.isNotEmpty) {
                                   setDialogState(() {
                                     sigStrokes.add(
                                       InkStroke(
-                                        points: List<Offset>.from(activeSigPoints!),
+                                        points: List<Offset>.from(
+                                          activeSigPoints!,
+                                        ),
                                         color: sigColor,
                                         strokeWidth: 4.0,
                                       ),
@@ -359,7 +365,8 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                                 Padding(
                                   padding: const EdgeInsets.only(left: 8),
                                   child: InkWell(
-                                    onTap: () => setDialogState(() => sigColor = color),
+                                    onTap: () =>
+                                        setDialogState(() => sigColor = color),
                                     child: Container(
                                       width: 24,
                                       height: 24,
@@ -385,7 +392,10 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                                 activeSigPoints = null;
                               });
                             },
-                            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                            ),
                             label: const Text('مسح'),
                           ),
                         ],
@@ -417,20 +427,13 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
       final mapped = inserted.map((s) {
         return s.copyWith(
           points: s.points
-              .map(
-                (pt) => Offset(
-                  0.58 + (pt.dx * 0.34),
-                  0.74 + (pt.dy * 0.18),
-                ),
-              )
+              .map((pt) => Offset(0.58 + (pt.dx * 0.34), 0.74 + (pt.dy * 0.18)))
               .toList(),
         );
       }).toList();
 
       _updateCurrentPage(
-        _currentPage.copyWith(
-          strokes: [..._currentPage.strokes, ...mapped],
-        ),
+        _currentPage.copyWith(strokes: [..._currentPage.strokes, ...mapped]),
       );
     }
   }
@@ -485,10 +488,16 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () => Navigator.pop(sheetCtx, true),
-                icon: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF4444)),
+                icon: const Icon(
+                  Icons.picture_as_pdf_rounded,
+                  color: Color(0xFFEF4444),
+                ),
                 label: const Text(
                   'حفظ وتصدير كملف PDF',
-                  style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: Color(0xFFEF4444),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -556,7 +565,10 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Directionality(textDirection: TextDirection.rtl, child: Text(msg)),
+        content: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Text(msg),
+        ),
         backgroundColor: const Color(0xFFEF4444),
         behavior: SnackBarBehavior.floating,
       ),
@@ -577,7 +589,9 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+        backgroundColor: isDark
+            ? const Color(0xFF0F172A)
+            : const Color(0xFFF1F5F9),
         appBar: AppBar(
           title: Text(
             'تحرير المستند (${_currentIndex + 1}/${_pages.length})',
@@ -611,7 +625,10 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
               SizedBox(
                 height: 64,
                 child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   scrollDirection: Axis.horizontal,
                   itemCount: _pages.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
@@ -626,7 +643,9 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                         decoration: BoxDecoration(
                           color: selected
                               ? primary
-                              : (isDark ? const Color(0xFF1E293B) : Colors.white),
+                              : (isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: selected ? primary : Colors.grey.shade400,
@@ -660,8 +679,10 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                           constraints.maxHeight,
                         );
                         return GestureDetector(
-                          onPanStart: (details) => _handlePanStart(details, canvasSize),
-                          onPanUpdate: (details) => _handlePanUpdate(details, canvasSize),
+                          onPanStart: (details) =>
+                              _handlePanStart(details, canvasSize),
+                          onPanUpdate: (details) =>
+                              _handlePanUpdate(details, canvasSize),
                           onPanEnd: (_) => _handlePanEnd(),
                           child: Container(
                             decoration: BoxDecoration(
@@ -738,15 +759,9 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
       gaplessPlayback: true,
     );
     if (matrix != null) {
-      img = ColorFiltered(
-        colorFilter: ColorFilter.matrix(matrix),
-        child: img,
-      );
+      img = ColorFiltered(colorFilter: ColorFilter.matrix(matrix), child: img);
     }
-    return RotatedBox(
-      quarterTurns: page.quarterTurns,
-      child: img,
-    );
+    return RotatedBox(quarterTurns: page.quarterTurns, child: img);
   }
 
   void _handlePanStart(DragStartDetails details, Size size) {
@@ -775,7 +790,8 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
       setState(() {
         _activeStrokePoints!.add(norm);
       });
-    } else if (_activeTab == EditorToolTab.redaction && _redactionStart != null) {
+    } else if (_activeTab == EditorToolTab.redaction &&
+        _redactionStart != null) {
       setState(() {
         _redactionCurrent = norm;
       });
@@ -841,7 +857,10 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                         size: 16,
                         color: selected ? Colors.white : primary,
                       ),
-                      label: Text(mode.label, style: const TextStyle(fontSize: 12)),
+                      label: Text(
+                        mode.label,
+                        style: const TextStyle(fontSize: 12),
+                      ),
                       selected: selected,
                       onSelected: (_) {
                         _updateCurrentPage(_currentPage.copyWith(filter: mode));
@@ -914,9 +933,15 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                   ElevatedButton.icon(
                     onPressed: _openSignaturePadDialog,
                     icon: const Icon(Icons.draw_rounded, size: 16),
-                    label: const Text('لوحة توقيع', style: TextStyle(fontSize: 12)),
+                    label: const Text(
+                      'لوحة توقيع',
+                      style: TextStyle(fontSize: 12),
+                    ),
                     style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                     ),
                   ),
                 ],
@@ -938,9 +963,12 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                     onPressed: _currentPage.strokes.isEmpty
                         ? null
                         : () {
-                            final next = List<InkStroke>.from(_currentPage.strokes)
-                              ..removeLast();
-                            _updateCurrentPage(_currentPage.copyWith(strokes: next));
+                            final next = List<InkStroke>.from(
+                              _currentPage.strokes,
+                            )..removeLast();
+                            _updateCurrentPage(
+                              _currentPage.copyWith(strokes: next),
+                            );
                           },
                     icon: const Icon(Icons.undo_rounded),
                   ),
@@ -948,8 +976,13 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                     tooltip: 'مسح التوقيعات',
                     onPressed: _currentPage.strokes.isEmpty
                         ? null
-                        : () => _updateCurrentPage(_currentPage.copyWith(strokes: [])),
-                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                        : () => _updateCurrentPage(
+                            _currentPage.copyWith(strokes: []),
+                          ),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: Colors.red,
+                    ),
                   ),
                 ],
               ),
@@ -976,9 +1009,13 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                     spacing: 8,
                     children: RedactionStyle.values.map((style) {
                       return ChoiceChip(
-                        label: Text(style.label, style: const TextStyle(fontSize: 11.5)),
+                        label: Text(
+                          style.label,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
                         selected: _redactionStyle == style,
-                        onSelected: (_) => setState(() => _redactionStyle = style),
+                        onSelected: (_) =>
+                            setState(() => _redactionStyle = style),
                       );
                     }).toList(),
                   ),
@@ -989,9 +1026,9 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                         onPressed: _currentPage.redactions.isEmpty
                             ? null
                             : () {
-                                final next =
-                                    List<RedactionBox>.from(_currentPage.redactions)
-                                      ..removeLast();
+                                final next = List<RedactionBox>.from(
+                                  _currentPage.redactions,
+                                )..removeLast();
                                 _updateCurrentPage(
                                   _currentPage.copyWith(redactions: next),
                                 );
@@ -1003,9 +1040,12 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
                         onPressed: _currentPage.redactions.isEmpty
                             ? null
                             : () => _updateCurrentPage(
-                                  _currentPage.copyWith(redactions: []),
-                                ),
-                        icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                                _currentPage.copyWith(redactions: []),
+                              ),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Colors.red,
+                        ),
                       ),
                     ],
                   ),
@@ -1041,13 +1081,18 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
               ),
               IconButton(
                 tooltip: 'تأخير الصفحة',
-                onPressed: _currentIndex < _pages.length - 1 ? () => _movePage(1) : null,
+                onPressed: _currentIndex < _pages.length - 1
+                    ? () => _movePage(1)
+                    : null,
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
               IconButton(
                 tooltip: 'حذف الصفحة',
                 onPressed: _pages.length > 1 ? _deleteCurrentPage : null,
-                icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.red,
+                ),
               ),
             ],
           ),
@@ -1069,10 +1114,30 @@ class _DocumentEditorScreenState extends State<DocumentEditorScreen> {
         top: false,
         child: Row(
           children: [
-            _buildTabItem(EditorToolTab.filters, Icons.tune_rounded, 'فلاتر وتدوير', primary),
-            _buildTabItem(EditorToolTab.signature, Icons.draw_rounded, 'توقيع وقلم', primary),
-            _buildTabItem(EditorToolTab.redaction, Icons.blur_on_rounded, 'طمس حساس', primary),
-            _buildTabItem(EditorToolTab.pages, Icons.collections_rounded, 'الصفحات', primary),
+            _buildTabItem(
+              EditorToolTab.filters,
+              Icons.tune_rounded,
+              'فلاتر وتدوير',
+              primary,
+            ),
+            _buildTabItem(
+              EditorToolTab.signature,
+              Icons.draw_rounded,
+              'توقيع وقلم',
+              primary,
+            ),
+            _buildTabItem(
+              EditorToolTab.redaction,
+              Icons.blur_on_rounded,
+              'طمس حساس',
+              primary,
+            ),
+            _buildTabItem(
+              EditorToolTab.pages,
+              Icons.collections_rounded,
+              'الصفحات',
+              primary,
+            ),
           ],
         ),
       ),
@@ -1186,7 +1251,11 @@ class _OverlayAnnotationPainter extends CustomPainter {
           stroke.points.first.dx * size.width,
           stroke.points.first.dy * size.height,
         );
-        canvas.drawCircle(p, stroke.strokeWidth / 2, Paint()..color = stroke.color);
+        canvas.drawCircle(
+          p,
+          stroke.strokeWidth / 2,
+          Paint()..color = stroke.color,
+        );
       } else {
         final path = Path();
         path.moveTo(

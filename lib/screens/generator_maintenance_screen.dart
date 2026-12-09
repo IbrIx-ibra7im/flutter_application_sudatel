@@ -13,10 +13,7 @@ import '../services/theme_service.dart';
 class GeneratorMaintenanceScreen extends StatefulWidget {
   final String? initialSite;
 
-  const GeneratorMaintenanceScreen({
-    super.key,
-    this.initialSite,
-  });
+  const GeneratorMaintenanceScreen({super.key, this.initialSite});
 
   @override
   State<GeneratorMaintenanceScreen> createState() =>
@@ -207,9 +204,9 @@ class _GeneratorMaintenanceScreenState
         );
         final individualFilters =
             SmartMaintenanceService.calculateAllIndividualFilters(
-          records: siteRecords,
-          settings: _settings,
-        );
+              records: siteRecords,
+              settings: _settings,
+            );
 
         // فحص كل عنصر صيانة بدقة وتحديد استحقاقه
         IndividualFilterCalculation? findFilter(String key) {
@@ -227,36 +224,42 @@ class _GeneratorMaintenanceScreenState
         final airFilterItem = findFilter('الهواء');
         final timingBeltItem = findFilter('الكاتينة');
 
-        final bool isOilDue = oilCalc.alertLevel == MaintenanceAlertLevel.orange ||
+        final bool isOilDue =
+            oilCalc.alertLevel == MaintenanceAlertLevel.orange ||
             oilCalc.alertLevel == MaintenanceAlertLevel.red ||
             oilCalc.isInWindow ||
             oilCalc.isOverdue;
 
-        final bool isOilFilterDue = oilFilterItem != null &&
+        final bool isOilFilterDue =
+            oilFilterItem != null &&
             (oilFilterItem.alertLevel == MaintenanceAlertLevel.orange ||
                 oilFilterItem.alertLevel == MaintenanceAlertLevel.red ||
                 oilFilterItem.isOverdue ||
                 oilFilterItem.hoursElapsed >= _settings.oilCycleMin);
 
-        final bool isFuelFilterDue = fuelFilterItem != null &&
+        final bool isFuelFilterDue =
+            fuelFilterItem != null &&
             (fuelFilterItem.alertLevel == MaintenanceAlertLevel.orange ||
                 fuelFilterItem.alertLevel == MaintenanceAlertLevel.red ||
                 fuelFilterItem.isOverdue ||
                 fuelFilterItem.hoursElapsed >= _settings.filterCycleMin);
 
-        final bool isAirFilterDue = airFilterItem != null &&
+        final bool isAirFilterDue =
+            airFilterItem != null &&
             (airFilterItem.alertLevel == MaintenanceAlertLevel.orange ||
                 airFilterItem.alertLevel == MaintenanceAlertLevel.red ||
                 airFilterItem.isOverdue ||
                 airFilterItem.hoursElapsed >= _settings.filterCycleMin);
 
-        final bool isTimingBeltDue = timingBeltItem != null &&
+        final bool isTimingBeltDue =
+            timingBeltItem != null &&
             (timingBeltItem.alertLevel == MaintenanceAlertLevel.orange ||
                 timingBeltItem.alertLevel == MaintenanceAlertLevel.red ||
                 timingBeltItem.isOverdue ||
                 timingBeltItem.hoursElapsed >= _settings.timingBeltCycleMin);
 
-        final bool isSiteOverdue = oilCalc.isOverdue ||
+        final bool isSiteOverdue =
+            oilCalc.isOverdue ||
             filterCalc.isOverdue ||
             (oilFilterItem?.isOverdue ?? false) ||
             (fuelFilterItem?.isOverdue ?? false) ||
@@ -308,12 +311,12 @@ class _GeneratorMaintenanceScreenState
 
         final siteNotifs =
             await SmartMaintenanceService.generateNotificationsForSite(
-          siteName: site.name,
-          equipmentName: site.equipmentName,
-          records: siteRecords,
-          settings: _settings,
-          readIds: _readNotificationIds,
-        );
+              siteName: site.name,
+              equipmentName: site.equipmentName,
+              records: siteRecords,
+              settings: _settings,
+              readIds: _readNotificationIds,
+            );
         allNotifs.addAll(siteNotifs);
       } else {
         _siteStatusMap[site.name] = SiteQuickMaintenanceInfo();
@@ -380,7 +383,8 @@ class _GeneratorMaintenanceScreenState
   // المواقع المصفاة تلقائياً وفق نوع الصيانة المستحقة
   List<EquipmentSite> get _filteredSites {
     return _allSites.where((s) {
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           s.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           s.equipmentName.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           s.id.toLowerCase().contains(_searchQuery.toLowerCase());
@@ -2478,72 +2482,128 @@ class _GeneratorMaintenanceScreenState
           backgroundColor: context.appPrimaryColor,
           foregroundColor: Theme.of(context).colorScheme.onPrimary,
           elevation: 0,
-          actions: [
-            // زر الإشعارات الذكية مع شارة العدد
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                IconButton(
-                  tooltip: 'إشعارات الصيانة الذكية',
-                  icon: const Icon(Icons.notifications_outlined),
-                  onPressed: _openNotificationsSheet,
-                ),
-                if (_unreadNotificationsCount > 0)
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFEF4444),
-                        shape: BoxShape.circle,
+          actions: MediaQuery.sizeOf(context).width < 720
+              ? [
+                  PopupMenuButton<String>(
+                    tooltip: 'إجراءات الصيانة',
+                    icon: const Icon(Icons.more_vert_rounded),
+                    onSelected: (action) {
+                      switch (action) {
+                        case 'notifications':
+                          _openNotificationsSheet();
+                          break;
+                        case 'settings':
+                          _openSettingsDialog();
+                          break;
+                        case 'share':
+                          _exportAndShareReport();
+                          break;
+                        case 'sync':
+                          _syncAllSitesFromServer();
+                          break;
+                        case 'view':
+                          setState(() => _isTableView = !_isTableView);
+                          break;
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      _maintenanceMenuItem(
+                        'notifications',
+                        Icons.notifications_outlined,
+                        'الإشعارات ($_unreadNotificationsCount)',
                       ),
-                      constraints: const BoxConstraints(
-                        minWidth: 16,
-                        minHeight: 16,
+                      _maintenanceMenuItem(
+                        'settings',
+                        Icons.tune_rounded,
+                        'إعدادات الدورات',
                       ),
-                      child: Text(
-                        '$_unreadNotificationsCount',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      _maintenanceMenuItem(
+                        'share',
+                        Icons.share_outlined,
+                        'تصدير التقرير',
                       ),
-                    ),
+                      _maintenanceMenuItem(
+                        'sync',
+                        Icons.sync_rounded,
+                        'مزامنة المواقع',
+                      ),
+                      _maintenanceMenuItem(
+                        'view',
+                        _isTableView
+                            ? Icons.grid_view_rounded
+                            : Icons.table_chart_rounded,
+                        _isTableView ? 'عرض البطاقات' : 'عرض الجدول',
+                      ),
+                    ],
                   ),
-              ],
-            ),
-            // زر إعدادات الدورات
-            IconButton(
-              tooltip: 'تعديل دورات ونطاقات الصيانة',
-              icon: const Icon(Icons.tune_rounded),
-              onPressed: _openSettingsDialog,
-            ),
-            // زر تصدير التقرير
-            IconButton(
-              tooltip: 'تصدير ومشاركة التقرير',
-              icon: const Icon(Icons.share_outlined),
-              onPressed: _exportAndShareReport,
-            ),
-            // زر مزامنة وتحديث كافة المواقع من السيرفر
-            IconButton(
-              tooltip: 'مزامنة وتحديث كافة المواقع من السيرفر',
-              icon: const Icon(Icons.sync_rounded),
-              onPressed: _syncAllSitesFromServer,
-            ),
-            // زر تبديل العرض بين جدول وبطاقات
-            IconButton(
-              tooltip: _isTableView ? 'عرض البطاقات' : 'عرض الجدول',
-              icon: Icon(
-                _isTableView
-                    ? Icons.grid_view_rounded
-                    : Icons.table_chart_rounded,
-              ),
-              onPressed: () => setState(() => _isTableView = !_isTableView),
-            ),
-          ],
+                ]
+              : [
+                  // زر الإشعارات الذكية مع شارة العدد
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: 'إشعارات الصيانة الذكية',
+                        icon: const Icon(Icons.notifications_outlined),
+                        onPressed: _openNotificationsSheet,
+                      ),
+                      if (_unreadNotificationsCount > 0)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFEF4444),
+                              shape: BoxShape.circle,
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 16,
+                              minHeight: 16,
+                            ),
+                            child: Text(
+                              '$_unreadNotificationsCount',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  // زر إعدادات الدورات
+                  IconButton(
+                    tooltip: 'تعديل دورات ونطاقات الصيانة',
+                    icon: const Icon(Icons.tune_rounded),
+                    onPressed: _openSettingsDialog,
+                  ),
+                  // زر تصدير التقرير
+                  IconButton(
+                    tooltip: 'تصدير ومشاركة التقرير',
+                    icon: const Icon(Icons.share_outlined),
+                    onPressed: _exportAndShareReport,
+                  ),
+                  // زر مزامنة وتحديث كافة المواقع من السيرفر
+                  IconButton(
+                    tooltip: 'مزامنة وتحديث كافة المواقع من السيرفر',
+                    icon: const Icon(Icons.sync_rounded),
+                    onPressed: _syncAllSitesFromServer,
+                  ),
+                  // زر تبديل العرض بين جدول وبطاقات
+                  IconButton(
+                    tooltip: _isTableView ? 'عرض البطاقات' : 'عرض الجدول',
+                    icon: Icon(
+                      _isTableView
+                          ? Icons.grid_view_rounded
+                          : Icons.table_chart_rounded,
+                    ),
+                    onPressed: () =>
+                        setState(() => _isTableView = !_isTableView),
+                  ),
+                ],
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -2597,6 +2657,23 @@ class _GeneratorMaintenanceScreenState
   }
 
   // --- لوحة متابعة الصيانة العامة لجميع المواقع ---
+  PopupMenuItem<String> _maintenanceMenuItem(
+    String value,
+    IconData icon,
+    String label,
+  ) {
+    return PopupMenuItem(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 18),
+          const SizedBox(width: 10),
+          Text(label),
+        ],
+      ),
+    );
+  }
+
   Widget _buildGeneralOverviewCard() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -2914,7 +2991,10 @@ class _GeneratorMaintenanceScreenState
                     foregroundColor: const Color(0xFFEF4444),
                   ),
                   icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
-                  label: const Text('إلغاء الفلتر', style: TextStyle(fontSize: 11)),
+                  label: const Text(
+                    'إلغاء الفلتر',
+                    style: TextStyle(fontSize: 11),
+                  ),
                   onPressed: () => _onStatusFilterSelected('all'),
                 ),
             ],
@@ -3039,7 +3119,11 @@ class _GeneratorMaintenanceScreenState
               ),
               child: Row(
                 children: [
-                  Icon(Icons.filter_list_rounded, size: 16, color: context.appPrimaryColor),
+                  Icon(
+                    Icons.filter_list_rounded,
+                    size: 16,
+                    color: context.appPrimaryColor,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -3049,7 +3133,9 @@ class _GeneratorMaintenanceScreenState
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: _filteredSites.isEmpty ? const Color(0xFF10B981) : context.textPrimaryColor,
+                        color: _filteredSites.isEmpty
+                            ? const Color(0xFF10B981)
+                            : context.textPrimaryColor,
                       ),
                     ),
                   ),
@@ -3071,12 +3157,12 @@ class _GeneratorMaintenanceScreenState
                 value: _filteredSites.any((s) => s.name == _selectedSiteName)
                     ? _selectedSiteName
                     : (_filteredSites.isNotEmpty
-                        ? _filteredSites.first.name
-                        : (_allSites.any((s) => s.name == _selectedSiteName)
-                            ? _selectedSiteName
-                            : (_allSites.isNotEmpty
-                                ? _allSites.first.name
-                                : null))),
+                          ? _filteredSites.first.name
+                          : (_allSites.any((s) => s.name == _selectedSiteName)
+                                ? _selectedSiteName
+                                : (_allSites.isNotEmpty
+                                      ? _allSites.first.name
+                                      : null))),
                 isExpanded: true,
                 hint: const Text(
                   'اختر موقعاً للمتابعة',
@@ -3084,55 +3170,57 @@ class _GeneratorMaintenanceScreenState
                 ),
                 items: (_filteredSites.isNotEmpty ? _filteredSites : _allSites)
                     .map((site) {
-                  final info = _siteStatusMap[site.name];
-                  return DropdownMenuItem<String>(
-                    value: site.name,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            site.name,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                      final info = _siteStatusMap[site.name];
+                      return DropdownMenuItem<String>(
+                        value: site.name,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                site.name,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                            if (info != null &&
+                                info.dueItemsNames.isNotEmpty) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: info.isOverdue
+                                      ? const Color(0xFFFEF2F2)
+                                      : const Color(0xFFFFF7ED),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: info.isOverdue
+                                        ? const Color(0xFFFECACA)
+                                        : const Color(0xFFFED7AA),
+                                  ),
+                                ),
+                                child: Text(
+                                  info.dueItemsNames.join(' • '),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: info.isOverdue
+                                        ? const Color(0xFFDC2626)
+                                        : const Color(0xFFEA580C),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                        if (info != null && info.dueItemsNames.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: info.isOverdue
-                                  ? const Color(0xFFFEF2F2)
-                                  : const Color(0xFFFFF7ED),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: info.isOverdue
-                                    ? const Color(0xFFFECACA)
-                                    : const Color(0xFFFED7AA),
-                              ),
-                            ),
-                            child: Text(
-                              info.dueItemsNames.join(' • '),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: info.isOverdue
-                                    ? const Color(0xFFDC2626)
-                                    : const Color(0xFFEA580C),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                }).toList(),
+                      );
+                    })
+                    .toList(),
                 onChanged: (newSite) {
                   if (newSite != null && newSite != _selectedSiteName) {
                     _switchSite(newSite);
@@ -3200,7 +3288,9 @@ class _GeneratorMaintenanceScreenState
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                 color: isSelected
                     ? Colors.white
-                    : (context.isDarkMode ? Colors.white : const Color(0xFF334155)),
+                    : (context.isDarkMode
+                          ? Colors.white
+                          : const Color(0xFF334155)),
               ),
             ),
             if (count != null) ...[

@@ -454,11 +454,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
-
       ),
     );
   }
-
 
   Future<void> _openControlPanelWithPassword(BuildContext context) async {
     final passwordController = TextEditingController();
@@ -487,9 +485,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               });
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text(
-                    '⚠️ كلمة المرور غير صحيحة!',
-                  ),
+                  content: Text('⚠️ كلمة المرور غير صحيحة!'),
                   backgroundColor: Color(0xFFEF4444),
                   duration: Duration(seconds: 2),
                 ),
@@ -708,23 +704,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: Icon(icon, color: Colors.white, size: 24),
           ),
           const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -864,6 +866,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildErrorWidget() {
+    final isCompact = MediaQuery.sizeOf(context).width < 520;
+    final retryButton = ElevatedButton.icon(
+      onPressed: () => _loadData(forceReload: true),
+      icon: const Icon(Icons.refresh, size: 18),
+      label: const Text('إعادة المحاولة'),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: context.appPrimaryColor,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+    final fallbackButton = OutlinedButton.icon(
+      onPressed: _useMockDataFallback,
+      icon: const Icon(Icons.offline_bolt, size: 18),
+      label: const Text('البيانات التجريبية'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: context.appPrimaryColor,
+        side: BorderSide(color: context.appPrimaryColor),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -886,44 +912,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             style: const TextStyle(fontSize: 14, color: Colors.grey),
           ),
           const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ElevatedButton.icon(
-                onPressed: () => _loadData(forceReload: true),
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('إعادة المحاولة'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: context.appPrimaryColor,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              OutlinedButton.icon(
-                onPressed: _useMockDataFallback,
-                icon: const Icon(Icons.offline_bolt, size: 18),
-                label: const Text('البيانات التجريبية'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: context.appPrimaryColor,
-                  side: BorderSide(color: context.appPrimaryColor),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          if (isCompact)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                retryButton,
+                const SizedBox(height: 10),
+                fallbackButton,
+              ],
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                retryButton,
+                const SizedBox(width: 12),
+                fallbackButton,
+              ],
+            ),
           const SizedBox(height: 24),
           TextButton(
             onPressed: () async {

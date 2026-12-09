@@ -6,8 +6,7 @@ import 'technician_guide_screen.dart';
 import 'archive_bag_screen.dart';
 import 'settings_screen.dart';
 
-/// الشاشة الرئيسية التي تحتوي على BottomNavigationBar ثابت
-/// يظهر في جميع الشاشات الخمسة مع الحفاظ على حالة كل شاشة
+/// الشاشة الرئيسية التي تتكيف فيها قائمة التنقل مع حجم الشاشة.
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
 
@@ -17,8 +16,8 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
+  final _screenStackKey = GlobalKey();
 
-  // قائمة الشاشات - يتم الاحتفاظ بحالتها عبر IndexedStack
   final List<Widget> _screens = const [
     HomeScreen(),
     GeneratorMaintenanceScreen(),
@@ -29,142 +28,155 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isWideLayout = MediaQuery.sizeOf(context).width >= 900;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final navigationColor = isDark ? const Color(0xFF1E293B) : Colors.white;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: IndexedStack(
-          index: _selectedIndex,
-          children: _screens,
-        ),
-        bottomNavigationBar: ValueListenableBuilder<Color>(
-          valueListenable: ThemeService.primaryColorNotifier,
-          builder: (context, primaryColor, _) {
-            final isDark = Theme.of(context).brightness == Brightness.dark;
-            return Container(
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF1E1E2E)
-                    : Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 16,
-                    offset: const Offset(0, -3),
+        body: isWideLayout
+            ? Row(
+                children: [
+                  _buildDesktopNavigation(navigationColor),
+                  Expanded(child: _buildScreenStack()),
+                ],
+              )
+            : _buildScreenStack(),
+        bottomNavigationBar: isWideLayout
+            ? null
+            : NavigationBar(
+                selectedIndex: _selectedIndex,
+                onDestinationSelected: (index) {
+                  setState(() => _selectedIndex = index);
+                },
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.storefront_outlined),
+                    selectedIcon: Icon(Icons.storefront_rounded),
+                    label: 'الورش',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.electric_bolt_outlined),
+                    selectedIcon: Icon(Icons.electric_bolt_rounded),
+                    label: 'الصيانة',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.menu_book_outlined),
+                    selectedIcon: Icon(Icons.menu_book_rounded),
+                    label: 'الدليل',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.work_outline_rounded),
+                    selectedIcon: Icon(Icons.work_rounded),
+                    label: 'الحقيبة',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings_rounded),
+                    label: 'الإعدادات',
                   ),
                 ],
-                border: Border(
-                  top: BorderSide(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.grey.shade200,
-                    width: 1,
-                  ),
-                ),
               ),
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildBottomNavItem(
-                        icon: Icons.storefront_rounded,
-                        label: 'الورش',
-                        index: 0,
-                        activeColor: primaryColor,
-                        isDark: isDark,
-                      ),
-                      _buildBottomNavItem(
-                        icon: Icons.electric_bolt_rounded,
-                        label: 'صيانة المولدات',
-                        index: 1,
-                        activeColor: primaryColor,
-                        isDark: isDark,
-                      ),
-                      _buildBottomNavItem(
-                        icon: Icons.menu_book_rounded,
-                        label: 'دليل الفني',
-                        index: 2,
-                        activeColor: primaryColor,
-                        isDark: isDark,
-                      ),
-                      _buildBottomNavItem(
-                        icon: Icons.work_rounded,
-                        label: 'الحقيبة',
-                        index: 3,
-                        activeColor: primaryColor,
-                        isDark: isDark,
-                      ),
-                      _buildBottomNavItem(
-                        icon: Icons.settings_rounded,
-                        label: 'الإعدادات',
-                        index: 4,
-                        activeColor: primaryColor,
-                        isDark: isDark,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+      ),
+    );
+  }
+
+  Widget _buildScreenStack() {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1600),
+        child: IndexedStack(
+          key: _screenStackKey,
+          index: _selectedIndex,
+          children: _screens,
         ),
       ),
     );
   }
 
-  Widget _buildBottomNavItem({
-    required IconData icon,
-    required String label,
-    required int index,
-    required Color activeColor,
-    required bool isDark,
-  }) {
-    final isSelected = _selectedIndex == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () {
-          setState(() => _selectedIndex = index);
-        },
-        borderRadius: BorderRadius.circular(16),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? activeColor.withValues(alpha: 0.12)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+  Widget _buildDesktopNavigation(Color navigationColor) {
+    return SizedBox(
+      width: 248,
+      height: double.infinity,
+      child: Container(
+        decoration: BoxDecoration(
+          color: navigationColor,
+          border: Border(
+            left: BorderSide(color: Theme.of(context).dividerColor),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 22,
-                color: isSelected
-                    ? activeColor
-                    : (isDark ? Colors.grey.shade400 : Colors.grey.shade500),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected
-                      ? activeColor
-                      : (isDark ? Colors.grey.shade500 : Colors.grey.shade600),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 12,
+              offset: const Offset(-2, 0),
+            ),
+          ],
+        ),
+        child: NavigationRail(
+          extended: true,
+          minExtendedWidth: 224,
+          groupAlignment: -0.75,
+          backgroundColor: navigationColor,
+          indicatorColor: ThemeService.primaryColor.withValues(alpha: 0.12),
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (index) {
+            setState(() => _selectedIndex = index);
+          },
+          leading: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                    'lib/assets/images/app_icon.png',
+                    width: 42,
+                    height: 42,
+                    fit: BoxFit.cover,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'دليل المواقع',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
+          destinations: const [
+            NavigationRailDestination(
+              icon: Icon(Icons.storefront_outlined),
+              selectedIcon: Icon(Icons.storefront_rounded),
+              label: Text('الورش'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.electric_bolt_outlined),
+              selectedIcon: Icon(Icons.electric_bolt_rounded),
+              label: Text('صيانة المولدات'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.menu_book_outlined),
+              selectedIcon: Icon(Icons.menu_book_rounded),
+              label: Text('دليل الفني'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.work_outline_rounded),
+              selectedIcon: Icon(Icons.work_rounded),
+              label: Text('الحقيبة'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings_rounded),
+              label: Text('الإعدادات'),
+            ),
+          ],
         ),
       ),
     );

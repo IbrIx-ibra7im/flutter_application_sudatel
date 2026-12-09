@@ -23,8 +23,8 @@ void main() {
     PackageInfo.setMockInitialValues(
       appName: 'دليل المواقع',
       packageName: 'com.example.flutter_application',
-      version: '1.2.0',
-      buildNumber: '3',
+      version: '1.3.0',
+      buildNumber: '4',
       buildSignature: 'signature',
     );
   });
@@ -36,7 +36,14 @@ void main() {
     }
   });
 
-  testWidgets('App starts on SplashScreen and navigates directly to MainScreen', (WidgetTester tester) async {
+  testWidgets('App starts on SplashScreen and navigates directly to MainScreen', (
+    WidgetTester tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+
     // Build our app and trigger a frame.
     await tester.pumpWidget(const MyApp());
 
@@ -51,6 +58,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(MainScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(1280, 900);
+    await tester.pump();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(360, 780);
+    await tester.pump();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byType(NavigationDestination).last);
+    await tester.pump();
+    expect(find.byKey(const Key('settings_owner_photo')), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
     // Unmount widget tree so periodic timers in HomeScreen are disposed cleanly
     await tester.pumpWidget(const SizedBox());

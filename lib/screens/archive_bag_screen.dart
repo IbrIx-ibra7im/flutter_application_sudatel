@@ -9,7 +9,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/technician_guide_model.dart';
 import '../services/document_scanner_service.dart';
+import '../services/ocr_translator_service.dart';
 import 'document_editor_screen.dart';
+import 'ocr_translator_screen.dart';
 import 'technician_guide_viewer_screen.dart';
 
 /// شاشة الحقيبة والمسح الضوئي وإدارة المستندات محلياً في Hive (مثل CamScanner)
@@ -31,7 +33,8 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
 
   final TextEditingController _searchController = TextEditingController();
   bool _isLoading = false;
-  String _selectedCategory = 'الكل'; // 'الكل', 'مسح ضوئي', 'PDF', 'صور', 'بطاقة ID'
+  String _selectedCategory =
+      'الكل'; // 'الكل', 'مسح ضوئي', 'PDF', 'صور', 'بطاقة ID'
 
   @override
   void initState() {
@@ -73,15 +76,18 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
         final notes = (item['notes'] ?? '').toString().toLowerCase();
         final category = (item['category'] ?? '').toString();
 
-        final matchesQuery = query.isEmpty ||
-            name.contains(query) ||
-            notes.contains(query);
+        final matchesQuery =
+            query.isEmpty || name.contains(query) || notes.contains(query);
 
-        final matchesCategory = _selectedCategory == 'الكل' ||
+        final matchesCategory =
+            _selectedCategory == 'الكل' ||
             category == _selectedCategory ||
-            (_selectedCategory == 'PDF' && (category.contains('PDF') || name.endsWith('.pdf'))) ||
-            (_selectedCategory == 'ملفات PDF' && (category.contains('PDF') || name.endsWith('.pdf'))) ||
-            (_selectedCategory == 'صور' && (category.contains('صور') || category.contains('صورة'))) ||
+            (_selectedCategory == 'PDF' &&
+                (category.contains('PDF') || name.endsWith('.pdf'))) ||
+            (_selectedCategory == 'ملفات PDF' &&
+                (category.contains('PDF') || name.endsWith('.pdf'))) ||
+            (_selectedCategory == 'صور' &&
+                (category.contains('صور') || category.contains('صورة'))) ||
             (_selectedCategory == 'مسح ضوئي' && category.contains('مسح'));
 
         return matchesQuery && matchesCategory;
@@ -271,12 +277,18 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
               ),
               const SizedBox(height: 14),
               ListTile(
-                leading: const Icon(Icons.camera_alt_rounded, color: Color(0xFF00A896)),
+                leading: const Icon(
+                  Icons.camera_alt_rounded,
+                  color: Color(0xFF00A896),
+                ),
                 title: const Text('التقاط صفحات متتالية بالكاميرا'),
                 onTap: () => Navigator.pop(sheetCtx, 'camera'),
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_rounded, color: Color(0xFF3B82F6)),
+                leading: const Icon(
+                  Icons.photo_library_rounded,
+                  color: Color(0xFF3B82F6),
+                ),
                 title: const Text('اختيار عدة صور من المعرض'),
                 onTap: () => Navigator.pop(sheetCtx, 'gallery'),
               ),
@@ -312,14 +324,19 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
           index++;
         }
         if (!mounted) break;
-        captureMore = await showDialog<bool>(
+        captureMore =
+            await showDialog<bool>(
               context: context,
               builder: (ctx) => Directionality(
                 textDirection: TextDirection.rtl,
                 child: AlertDialog(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
                   title: Text('تم التقاط ${drafts.length} صفحة'),
-                  content: const Text('هل تريد التقاط صفحة إضافية أم الانتقال للمحرر؟'),
+                  content: const Text(
+                    'هل تريد التقاط صفحة إضافية أم الانتقال للمحرر؟',
+                  ),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
@@ -358,7 +375,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       initialPages: drafts,
       initialTitle: 'مستند متعدد ${_formatDateTime(now)}',
       category: 'مسح متعدد',
-      initialTab: drafts.length > 1 ? EditorToolTab.pages : EditorToolTab.filters,
+      initialTab: drafts.length > 1
+          ? EditorToolTab.pages
+          : EditorToolTab.filters,
     );
   }
 
@@ -392,9 +411,13 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
         builder: (ctx) => Directionality(
           textDirection: TextDirection.rtl,
           child: AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
             title: Text('تم اختيار ${images.length} صور'),
-            content: const Text('هل تريد دمجها في مستند واحد متعدد الصفحات أم حفظ كل صورة بشكل منفصل؟'),
+            content: const Text(
+              'هل تريد دمجها في مستند واحد متعدد الصفحات أم حفظ كل صورة بشكل منفصل؟',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -457,7 +480,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
 
         if (mounted) {
           setState(() => _isLoading = false);
-          _showSuccessSnackbar('تم استيراد ${images.length} صورة وحفظها محلياً.');
+          _showSuccessSnackbar(
+            'تم استيراد ${images.length} صورة وحفظها محلياً.',
+          );
         }
       }
     } catch (e) {
@@ -526,12 +551,17 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       builder: (dialogCtx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Row(
             children: [
               Icon(Icons.badge_rounded, color: Color(0xFF00B4D8)),
               SizedBox(width: 8),
-              Text('مسح بطاقة الهوية / بطاقة العمل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(
+                'مسح بطاقة الهوية / بطاقة العمل',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
             ],
           ),
           content: const Text(
@@ -551,7 +581,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF00B4D8),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               child: const Text('بدء المسح الآن'),
             ),
@@ -563,13 +595,21 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
 
   Future<void> _performIdCardCapture() async {
     try {
-      final front = await _picker.pickImage(source: ImageSource.camera, imageQuality: 90);
+      final front = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 90,
+      );
       if (front == null) return;
 
       if (!mounted) return;
-      _showSuccessSnackbar('تم التقاط الوجه الأمامي! الرجاء الآن التقاط الوجه الخلفي.');
+      _showSuccessSnackbar(
+        'تم التقاط الوجه الأمامي! الرجاء الآن التقاط الوجه الخلفي.',
+      );
 
-      final back = await _picker.pickImage(source: ImageSource.camera, imageQuality: 90);
+      final back = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 90,
+      );
       setState(() => _isLoading = true);
 
       final frontBytes = await front.readAsBytes();
@@ -607,8 +647,211 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     }
   }
 
-  /// 5. ميزة استخراج النص والملاحظات (Extract Text / OCR)
+  Future<void> _saveTextItemToArchive(
+    String title,
+    String category,
+    String content,
+  ) async {
+    final now = DateTime.now();
+    final name = title.trim().isNotEmpty
+        ? title.trim()
+        : 'نص ${_formatDateTime(now)}';
+    final bytes = utf8.encode(content);
+    _allItems.insert(0, {
+      'id': now.microsecondsSinceEpoch.toString(),
+      'name': name,
+      'category': category,
+      'addedAt': now.toIso8601String(),
+      'pageCount': 1,
+      'notes': content,
+      'data': base64.encode(bytes),
+      'size': bytes.length,
+    });
+    await _saveItemsToHive();
+    _applyFilter();
+  }
+
+  Future<void> _openOcrTranslator({
+    int initialTabIndex = 0,
+    Uint8List? initialImageBytes,
+    String? initialText,
+    bool autoRunOcr = false,
+    bool autoTranslateAfterOcr = false,
+  }) async {
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OcrTranslatorScreen(
+          initialTabIndex: initialTabIndex,
+          initialImageBytes: initialImageBytes,
+          initialText: initialText,
+          autoRunOcr: autoRunOcr,
+          autoTranslateAfterOcr: autoTranslateAfterOcr,
+          onSaveToArchive: _saveTextItemToArchive,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _captureAndOpenOcrTranslator({
+    required ImageSource source,
+    required int tabIndex,
+    required bool autoTranslate,
+  }) async {
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: source,
+        imageQuality: 92,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return;
+
+      await _openOcrTranslator(
+        initialTabIndex: tabIndex,
+        initialImageBytes: bytes,
+        autoRunOcr: true,
+        autoTranslateAfterOcr: autoTranslate,
+      );
+    } catch (e) {
+      _showErrorSnackbar('تعذر فتح الكاميرا أو اختيار الصورة: $e');
+    }
+  }
+
+  /// 5. ميزة استخراج النص من الصور (تصوير مباشر / من الجهاز / PDF / يدوي)
   Future<void> _extractTextDialog() async {
+    final latestDoc = _allItems.isNotEmpty ? _allItems.first : null;
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  Icon(
+                    Icons.text_fields_rounded,
+                    color: Color(0xFF10B981),
+                    size: 24,
+                  ),
+                  SizedBox(width: 10),
+                  Text(
+                    'استخراج النص (OCR)',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'استخرج النص العربي أو الإنجليزي مباشرة من الصور أو المستندات مع إمكانية الترجمة الفورية.',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(
+                  Icons.camera_alt_rounded,
+                  color: Color(0xFF00A896),
+                ),
+                title: const Text('تصوير مباشر بالكاميرا واستخراج النص'),
+                onTap: () => Navigator.pop(sheetCtx, 'camera'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_library_rounded,
+                  color: Color(0xFF3B82F6),
+                ),
+                title: const Text('اختيار صورة من الجهاز واستخراج النص'),
+                onTap: () => Navigator.pop(sheetCtx, 'gallery'),
+              ),
+              if (latestDoc != null)
+                ListTile(
+                  leading: const Icon(
+                    Icons.description_outlined,
+                    color: Color(0xFF4F46E5),
+                  ),
+                  title: const Text('استخراج من أحدث مستند في الحقيبة'),
+                  subtitle: Text(latestDoc['name']?.toString() ?? ''),
+                  onTap: () => Navigator.pop(sheetCtx, 'latest'),
+                ),
+              ListTile(
+                leading: const Icon(
+                  Icons.edit_note_rounded,
+                  color: Color(0xFF10B981),
+                ),
+                title: const Text('كتابة أو لصق نص يدوياً'),
+                onTap: () => Navigator.pop(sheetCtx, 'manual'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (action == null || !mounted) return;
+
+    if (action == 'camera') {
+      await _captureAndOpenOcrTranslator(
+        source: ImageSource.camera,
+        tabIndex: 0,
+        autoTranslate: false,
+      );
+    } else if (action == 'gallery') {
+      await _captureAndOpenOcrTranslator(
+        source: ImageSource.gallery,
+        tabIndex: 0,
+        autoTranslate: false,
+      );
+    } else if (action == 'latest' && latestDoc != null) {
+      final cat = (latestDoc['category'] ?? '').toString();
+      final name = (latestDoc['name'] ?? '').toString().toLowerCase();
+      if (cat.contains('PDF') || name.endsWith('.pdf')) {
+        final raw = latestDoc['data']?.toString();
+        if (raw != null && raw.isNotEmpty) {
+          try {
+            final pdfBytes = base64.decode(raw);
+            final extracted =
+                await OcrTranslatorService.extractTextFromPdfBytes(pdfBytes);
+            await _openOcrTranslator(
+              initialTabIndex: 0,
+              initialText: extracted,
+            );
+            return;
+          } catch (e) {
+            _showErrorSnackbar('تعذر استخراج النص من PDF: $e');
+            return;
+          }
+        }
+      }
+      final pages = _extractItemPageBytes(latestDoc);
+      if (pages.isNotEmpty) {
+        await _openOcrTranslator(
+          initialTabIndex: 0,
+          initialImageBytes: pages.first,
+          autoRunOcr: true,
+        );
+      } else {
+        await _openOcrTranslator(
+          initialTabIndex: 0,
+          initialText: latestDoc['notes']?.toString() ?? '',
+        );
+      }
+    } else if (action == 'manual') {
+      await _showManualTextDialog();
+    }
+  }
+
+  Future<void> _showManualTextDialog() async {
     final titleController = TextEditingController();
     final textController = TextEditingController();
 
@@ -617,12 +860,17 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       builder: (dialogCtx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Row(
             children: [
               Icon(Icons.text_fields_rounded, color: Color(0xFF10B981)),
               SizedBox(width: 8),
-              Text('استخراج وتدوين النص', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(
+                'تدوين النص والملاحظات',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
             ],
           ),
           content: SingleChildScrollView(
@@ -641,7 +889,7 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                   controller: textController,
                   maxLines: 5,
                   decoration: const InputDecoration(
-                    labelText: 'النص المستخرج / الملاحظات',
+                    labelText: 'النص / الملاحظات',
                     hintText: 'اكتب أو الصق النص هنا ليتم حفظه محلياً...',
                   ),
                 ),
@@ -658,26 +906,12 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                 final txt = textController.text.trim();
                 if (txt.isEmpty) return;
                 Navigator.pop(dialogCtx);
-
-                final now = DateTime.now();
-                final name = titleController.text.trim().isNotEmpty
-                    ? titleController.text.trim()
-                    : 'نص مستخرج ${_formatDateTime(now)}';
-
-                final bytes = utf8.encode(txt);
-                _allItems.insert(0, {
-                  'id': now.microsecondsSinceEpoch.toString(),
-                  'name': name,
-                  'category': 'استخراج النص',
-                  'addedAt': now.toIso8601String(),
-                  'pageCount': 1,
-                  'notes': txt,
-                  'data': base64.encode(bytes),
-                  'size': bytes.length,
-                });
-                await _saveItemsToHive();
-                _applyFilter();
-                _showSuccessSnackbar('تم حفظ النص المستخرج بنجاح.');
+                await _saveTextItemToArchive(
+                  titleController.text.trim(),
+                  'استخراج النص',
+                  txt,
+                );
+                _showSuccessSnackbar('تم حفظ النص بنجاح.');
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF10B981),
@@ -729,18 +963,27 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
               const SizedBox(height: 12),
               if (imageDocs.isNotEmpty)
                 ListTile(
-                  leading: const Icon(Icons.edit_document, color: Color(0xFF0284C7)),
+                  leading: const Icon(
+                    Icons.edit_document,
+                    color: Color(0xFF0284C7),
+                  ),
                   title: const Text('توقيع أو طمس أحدث مستند محفوظ'),
                   subtitle: Text(imageDocs.first['name']?.toString() ?? ''),
                   onTap: () => Navigator.pop(sheetCtx, 'latest'),
                 ),
               ListTile(
-                leading: const Icon(Icons.photo_library_rounded, color: Color(0xFF10B981)),
+                leading: const Icon(
+                  Icons.photo_library_rounded,
+                  color: Color(0xFF10B981),
+                ),
                 title: const Text('اختيار صورة من المعرض للتوقيع والطمس'),
                 onTap: () => Navigator.pop(sheetCtx, 'gallery'),
               ),
               ListTile(
-                leading: const Icon(Icons.note_add_rounded, color: Color(0xFF8B5CF6)),
+                leading: const Icon(
+                  Icons.note_add_rounded,
+                  color: Color(0xFF8B5CF6),
+                ),
                 title: const Text('إنشاء صفحة توقيع بيضاء جديدة'),
                 onTap: () => Navigator.pop(sheetCtx, 'blank'),
               ),
@@ -835,8 +1078,10 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     try {
       final pdfBytes = await DocumentScannerService.createPdfFromPages(pages);
       final now = DateTime.now();
-      final baseName = (item['name']?.toString() ?? 'مستند')
-          .replaceAll(RegExp(r'\.(png|jpg|jpeg|pdf)$', caseSensitive: false), '');
+      final baseName = (item['name']?.toString() ?? 'مستند').replaceAll(
+        RegExp(r'\.(png|jpg|jpeg|pdf)$', caseSensitive: false),
+        '',
+      );
       _allItems.insert(0, {
         'id': now.microsecondsSinceEpoch.toString(),
         'name': '$baseName.pdf',
@@ -852,7 +1097,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       _applyFilter();
       if (mounted) {
         setState(() => _isLoading = false);
-        _showSuccessSnackbar('تم تحويل المستند إلى PDF (${pages.length} صفحة) وحفظه.');
+        _showSuccessSnackbar(
+          'تم تحويل المستند إلى PDF (${pages.length} صفحة) وحفظه.',
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -889,24 +1136,39 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
             children: [
               const Row(
                 children: [
-                  Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF4444), size: 24),
+                  Icon(
+                    Icons.picture_as_pdf_rounded,
+                    color: Color(0xFFEF4444),
+                    size: 24,
+                  ),
                   SizedBox(width: 10),
-                  Text('أدوات PDF', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(
+                    'أدوات PDF',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
               if (convertibleDocs.isNotEmpty)
                 ListTile(
-                  leading: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFF00A896)),
+                  leading: const Icon(
+                    Icons.picture_as_pdf_rounded,
+                    color: Color(0xFF00A896),
+                  ),
                   title: const Text('تحويل أحدث مستند ممسوح إلى PDF'),
-                  subtitle: Text(convertibleDocs.first['name']?.toString() ?? ''),
+                  subtitle: Text(
+                    convertibleDocs.first['name']?.toString() ?? '',
+                  ),
                   onTap: () {
                     Navigator.pop(sheetCtx);
                     _convertItemToPdf(convertibleDocs.first);
                   },
                 ),
               ListTile(
-                leading: const Icon(Icons.file_open_rounded, color: Color(0xFFEF4444)),
+                leading: const Icon(
+                  Icons.file_open_rounded,
+                  color: Color(0xFFEF4444),
+                ),
                 title: const Text('استيراد ملف PDF وعرضه'),
                 onTap: () {
                   Navigator.pop(sheetCtx);
@@ -914,7 +1176,10 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.picture_as_pdf_outlined, color: Colors.indigo),
+                leading: const Icon(
+                  Icons.picture_as_pdf_outlined,
+                  color: Colors.indigo,
+                ),
                 title: const Text('عرض ملفات PDF المؤرشفة فقط'),
                 onTap: () {
                   Navigator.pop(sheetCtx);
@@ -956,7 +1221,10 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('تصفية المستندات حسب التصنيف:', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const Text(
+                'تصفية المستندات حسب التصنيف:',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
@@ -998,7 +1266,10 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
 
     if (bytes == null || bytes.isEmpty) {
       if (item['notes'] != null && item['notes'].toString().isNotEmpty) {
-        _viewNotesDialog(item['name']?.toString() ?? 'نص', item['notes'].toString());
+        _viewNotesDialog(
+          item['name']?.toString() ?? 'نص',
+          item['notes'].toString(),
+        );
         return;
       }
       _showErrorSnackbar('الملف غير متوفر في مساحة التخزين.');
@@ -1017,7 +1288,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
         fileName: item['name']?.toString() ?? 'doc.pdf',
         fileSizeBytes: bytes.length,
         isDownloaded: true,
-        uploadDate: DateTime.tryParse(item['addedAt']?.toString() ?? '') ?? DateTime.now(),
+        uploadDate:
+            DateTime.tryParse(item['addedAt']?.toString() ?? '') ??
+            DateTime.now(),
         base64Pdf: base64.encode(bytes),
       );
       if (!mounted) return;
@@ -1045,7 +1318,10 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
             child: Directionality(
               textDirection: TextDirection.rtl,
               child: Container(
-                constraints: const BoxConstraints(maxWidth: 640, maxHeight: 680),
+                constraints: const BoxConstraints(
+                  maxWidth: 640,
+                  maxHeight: 680,
+                ),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.92),
@@ -1056,14 +1332,19 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          displayPages.length > 1
-                              ? 'صفحة ${activePage + 1} من ${displayPages.length}'
-                              : (item['name']?.toString() ?? 'معاينة المستند'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
+                        Expanded(
+                          child: Text(
+                            displayPages.length > 1
+                                ? 'صفحة ${activePage + 1} من ${displayPages.length}'
+                                : (item['name']?.toString() ??
+                                      'معاينة المستند'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                         Row(
@@ -1074,11 +1355,25 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                                 Navigator.pop(ctx);
                                 _editExistingImageItem(item);
                               },
-                              icon: const Icon(Icons.edit_rounded, color: Colors.lightBlueAccent, size: 18),
-                              label: const Text('تحرير / توقيع', style: TextStyle(color: Colors.lightBlueAccent, fontSize: 12)),
+                              icon: const Icon(
+                                Icons.edit_rounded,
+                                color: Colors.lightBlueAccent,
+                                size: 18,
+                              ),
+                              label: const Text(
+                                'تحرير / توقيع',
+                                style: TextStyle(
+                                  color: Colors.lightBlueAccent,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.close_rounded, color: Colors.white, size: 24),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                                size: 24,
+                              ),
                               onPressed: () => Navigator.pop(ctx),
                             ),
                           ],
@@ -1088,9 +1383,13 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                     Expanded(
                       child: PageView.builder(
                         itemCount: displayPages.length,
-                        onPageChanged: (idx) => setDialogState(() => activePage = idx),
+                        onPageChanged: (idx) =>
+                            setDialogState(() => activePage = idx),
                         itemBuilder: (_, idx) => InteractiveViewer(
-                          child: Image.memory(displayPages[idx], fit: BoxFit.contain),
+                          child: Image.memory(
+                            displayPages[idx],
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ),
                     ),
@@ -1110,11 +1409,24 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          content: SingleChildScrollView(child: Text(text, style: const TextStyle(fontSize: 14, height: 1.5))),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          content: SingleChildScrollView(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 14, height: 1.5),
+            ),
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إغلاق'),
+            ),
           ],
         ),
       ),
@@ -1140,15 +1452,20 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       if (encoded != null && encoded.isNotEmpty) {
         final bytes = base64.decode(encoded);
         final tempDir = await getTemporaryDirectory();
-        final isPdf = (item['category'] ?? '').toString().contains('PDF') ||
+        final isPdf =
+            (item['category'] ?? '').toString().contains('PDF') ||
             (item['name'] ?? '').toString().toLowerCase().endsWith('.pdf');
         final ext = isPdf ? 'pdf' : 'png';
-        final safeName = (item['name']?.toString() ?? 'document')
-            .replaceAll(RegExp(r'[^\w\u0600-\u06FF\-\. ]'), '_');
+        final safeName = (item['name']?.toString() ?? 'document').replaceAll(
+          RegExp(r'[^\w\u0600-\u06FF\-\. ]'),
+          '_',
+        );
         final fileName = safeName.toLowerCase().endsWith('.$ext')
             ? safeName
             : '$safeName.$ext';
-        final tempFile = File('${tempDir.path}${Platform.pathSeparator}$fileName');
+        final tempFile = File(
+          '${tempDir.path}${Platform.pathSeparator}$fileName',
+        );
         await tempFile.writeAsBytes(bytes, flush: true);
 
         await SharePlus.instance.share(
@@ -1179,14 +1496,24 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: const Text('حذف المستند'),
-          content: Text('هل أنت متأكد من حذف "${item['name']}" من التخزين المحلي؟'),
+          content: Text(
+            'هل أنت متأكد من حذف "${item['name']}" من التخزين المحلي؟',
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white,
+              ),
               child: const Text('حذف'),
             ),
           ],
@@ -1212,14 +1539,24 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: const Text('حذف المستندات المحددة'),
-          content: Text('هل أنت متأكد من حذف ${_selectedItemIds.length} مستندات محددة؟'),
+          content: Text(
+            'هل أنت متأكد من حذف ${_selectedItemIds.length} مستندات محددة؟',
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white,
+              ),
               child: const Text('حذف الكل'),
             ),
           ],
@@ -1240,7 +1577,10 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Directionality(textDirection: TextDirection.rtl, child: Text(msg)),
+        content: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Text(msg),
+        ),
         backgroundColor: const Color(0xFF10B981),
         behavior: SnackBarBehavior.floating,
       ),
@@ -1251,7 +1591,10 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Directionality(textDirection: TextDirection.rtl, child: Text(msg)),
+        content: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Text(msg),
+        ),
         backgroundColor: const Color(0xFFEF4444),
         behavior: SnackBarBehavior.floating,
       ),
@@ -1267,7 +1610,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        backgroundColor: isDark
+            ? const Color(0xFF0F172A)
+            : const Color(0xFFF8FAFC),
         body: SafeArea(
           child: Column(
             children: [
@@ -1280,12 +1625,20 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                   onRefresh: () async => _loadItems(),
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // 2. شبكة الأدوات والميزات السريعة (Quick Tools Grid)
                         _buildQuickToolsGrid(isDark),
+
+                        const SizedBox(height: 14),
+
+                        // 2ب. بطاقة المترجم الفوري (إنجليزي ⇄ عربي: نصوص، صور، تصوير مباشر)
+                        _buildQuickTranslatorCard(isDark, primary),
 
                         const SizedBox(height: 20),
 
@@ -1315,8 +1668,143 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
           elevation: 6,
           shape: const CircleBorder(),
           tooltip: 'المسح الضوئي بالكاميرا',
-          child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
+          child: const Icon(
+            Icons.camera_alt_rounded,
+            color: Colors.white,
+            size: 28,
+          ),
         ),
+      ),
+    );
+  }
+
+  /// بطاقة المترجم الفوري السريع (إنجليزي ⇄ عربي)
+  Widget _buildQuickTranslatorCard(bool isDark, Color primary) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.translate_rounded,
+                  color: Color(0xFF4F46E5),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'المترجم الفوري (إنجليزي ⇄ عربي)',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'ترجمة النصوص والصور والتصوير المباشر',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: isDark ? Colors.white60 : Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _captureAndOpenOcrTranslator(
+                    source: ImageSource.camera,
+                    tabIndex: 1,
+                    autoTranslate: true,
+                  ),
+                  icon: const Icon(Icons.camera_alt_rounded, size: 16),
+                  label: const Text(
+                    'تصوير وترجمة',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 6,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _captureAndOpenOcrTranslator(
+                    source: ImageSource.gallery,
+                    tabIndex: 1,
+                    autoTranslate: true,
+                  ),
+                  icon: const Icon(Icons.image_search_rounded, size: 16),
+                  label: const Text(
+                    'ترجمة صورة',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 6,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _openOcrTranslator(initialTabIndex: 1),
+                  icon: const Icon(Icons.text_fields_rounded, size: 16),
+                  label: const Text(
+                    'ترجمة نص',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF4F46E5),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 6,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1344,16 +1832,26 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
               color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.military_tech_rounded, color: Color(0xFFF59E0B), size: 22),
+            child: const Icon(
+              Icons.military_tech_rounded,
+              color: Color(0xFFF59E0B),
+              size: 22,
+            ),
           ),
           const SizedBox(width: 8),
 
           // أيقونة السحابة الزرقاء
           IconButton(
             tooltip: 'المزامنة السحابية',
-            icon: const Icon(Icons.cloud_rounded, color: Color(0xFF3B82F6), size: 24),
+            icon: const Icon(
+              Icons.cloud_rounded,
+              color: Color(0xFF3B82F6),
+              size: 24,
+            ),
             onPressed: () {
-              _showSuccessSnackbar('جميع مستنداتك محفوظة محلياً في Hive بنجاح.');
+              _showSuccessSnackbar(
+                'جميع مستنداتك محفوظة محلياً في Hive بنجاح.',
+              );
             },
           ),
           const SizedBox(width: 8),
@@ -1363,10 +1861,14 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
             child: Container(
               height: 42,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                color: isDark
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0),
                 ),
               ),
               child: TextField(
@@ -1377,12 +1879,16 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                   hintText: 'بحث في المستندات...',
                   hintStyle: TextStyle(
                     fontSize: 13,
-                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8),
                   ),
                   prefixIcon: Icon(
                     Icons.search_rounded,
                     size: 20,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
@@ -1463,47 +1969,57 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
           color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
         ),
       ),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: tools.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 4,
-          mainAxisSpacing: 14,
-          crossAxisSpacing: 8,
-          childAspectRatio: 0.9,
-        ),
-        itemBuilder: (context, index) {
-          final tool = tools[index];
-          return InkWell(
-            onTap: tool.onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  height: 48,
-                  width: 48,
-                  decoration: BoxDecoration(
-                    color: tool.color.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(tool.icon, color: tool.color, size: 24),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  tool.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white70 : const Color(0xFF334155),
-                  ),
-                ),
-              ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final crossAxisCount = (constraints.maxWidth / 90).floor().clamp(
+            2,
+            8,
+          );
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: tools.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              mainAxisSpacing: 14,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.9,
             ),
+            itemBuilder: (context, index) {
+              final tool = tools[index];
+              return InkWell(
+                onTap: tool.onTap,
+                borderRadius: BorderRadius.circular(16),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      height: 48,
+                      width: 48,
+                      decoration: BoxDecoration(
+                        color: tool.color.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(tool.icon, color: tool.color, size: 24),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      tool.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? Colors.white70
+                            : const Color(0xFF334155),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           );
         },
       ),
@@ -1519,10 +2035,7 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
           children: [
             const Text(
               'الأخيرة',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(width: 8),
             Container(
@@ -1548,13 +2061,20 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.delete_sweep_rounded, color: Colors.red, size: 22),
+                icon: const Icon(
+                  Icons.delete_sweep_rounded,
+                  color: Colors.red,
+                  size: 22,
+                ),
                 tooltip: 'حذف المحدد (${_selectedItemIds.length})',
                 onPressed: _deleteSelected,
               ),
               TextButton(
                 onPressed: () => setState(() => _selectedItemIds.clear()),
-                child: const Text('إلغاء التحديد', style: TextStyle(fontSize: 12)),
+                child: const Text(
+                  'إلغاء التحديد',
+                  style: TextStyle(fontSize: 12),
+                ),
               ),
             ],
           )
@@ -1567,17 +2087,23 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
               child: Row(
                 children: [
                   Text(
-                    _selectedCategory == 'الكل' ? 'عرض الكل' : _selectedCategory,
+                    _selectedCategory == 'الكل'
+                        ? 'عرض الكل'
+                        : _selectedCategory,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                   Icon(
                     Icons.chevron_left_rounded,
                     size: 18,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ],
               ),
@@ -1700,7 +2226,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                   // مربع الاختيار (Checkbox)
                   Checkbox(
                     value: isSelected,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
                     activeColor: primary,
                     onChanged: (val) {
                       setState(() {
@@ -1736,7 +2264,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                               formattedDate,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -1744,7 +2274,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                               '|  $pageCount 📄',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                           ],
@@ -1761,12 +2293,18 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                     child: Container(
                       height: 64,
                       width: 52,
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                      child: thumbnailBase64 != null && thumbnailBase64.isNotEmpty
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF1F5F9),
+                      child:
+                          thumbnailBase64 != null && thumbnailBase64.isNotEmpty
                           ? Image.memory(
                               base64.decode(thumbnailBase64),
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const Icon(Icons.description_outlined, color: Colors.grey),
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.description_outlined,
+                                color: Colors.grey,
+                              ),
                             )
                           : Center(
                               child: Icon(
@@ -1799,7 +2337,9 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
                   isDark: isDark,
                 ),
                 if (!(item['category'] ?? '').toString().contains('PDF') &&
-                    !(item['name'] ?? '').toString().toLowerCase().endsWith('.pdf') &&
+                    !(item['name'] ?? '').toString().toLowerCase().endsWith(
+                      '.pdf',
+                    ) &&
                     _extractItemPageBytes(item).isNotEmpty) ...[
                   _buildActionButton(
                     icon: Icons.draw_rounded,
@@ -1844,7 +2384,8 @@ class _ArchiveBagScreenState extends State<ArchiveBagScreen> {
     required bool isDark,
     Color? color,
   }) {
-    final effectiveColor = color ?? (isDark ? Colors.white70 : const Color(0xFF475569));
+    final effectiveColor =
+        color ?? (isDark ? Colors.white70 : const Color(0xFF475569));
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
