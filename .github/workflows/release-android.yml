@@ -1,0 +1,143 @@
+name: Publish Android release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub release tag to add the Android APK to
+        required: true
+        default: v1.3.3
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_VERSION_CODE: ${{ vars.ANDROID_VERSION_CODE }}
+      MINIMUM_SUPPORTED_VERSION: ${{ vars.MINIMUM_SUPPORTED_VERSION }}
+      UPDATE_TITLE: ${{ vars.UPDATE_TITLE }}
+      UPDATE_DESCRIPTION: ${{ vars.UPDATE_DESCRIPTION }}
+      UPDATE_NOTES_JSON: ${{ vars.UPDATE_NOTES_JSON }}
+      FORCE_UPDATE: ${{ vars.FORCE_UPDATE }}
+      TAG_NAME: ${{ inputs.release_tag || github.ref_name }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.0"
+          channel: stable
+          cache: true
+
+      - name: Configure Android release signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD secret"; exit 1; }
+          test -n "$ANDROID_STORE_PASSWORD" || { echo "Missing ANDROID_STORE_PASSWORD secret"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=$ANDROID_STORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+
+      - name: Validate release metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_VERSION_CODE" || { echo "Set repository variable ANDROID_VERSION_CODE"; exit 1; }
+          test -n "$MINIMUM_SUPPORTED_VERSION" || { echo "Set repository variable MINIMUM_SUPPORTED_VERSION"; exit 1; }
+          test -n "$UPDATE_TITLE" || { echo "Set repository variable UPDATE_TITLE"; exit 1; }
+          test -n "$UPDATE_DESCRIPTION" || { echo "Set repository variable UPDATE_DESCRIPTION"; exit 1; }
+          test -n "$UPDATE_NOTES_JSON" || { echo "Set repository variable UPDATE_NOTES_JSON"; exit 1; }
+          [[ "$ANDROID_VERSION_CODE" =~ ^[0-9]+$ ]]
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze and test
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build signed APK and update manifest
+        shell: bash
+        env:
+          UPDATE_NOTES_JSON: ${{ vars.UPDATE_NOTES_JSON }}
+          UPDATE_TITLE: ${{ vars.UPDATE_TITLE }}
+          UPDATE_DESCRIPTION: ${{ vars.UPDATE_DESCRIPTION }}
+          ANDROID_VERSION_CODE: ${{ vars.ANDROID_VERSION_CODE }}
+          MINIMUM_SUPPORTED_VERSION: ${{ vars.MINIMUM_SUPPORTED_VERSION }}
+          FORCE_UPDATE: ${{ vars.FORCE_UPDATE }}
+          TAG_NAME: ${{ inputs.release_tag || github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG_NAME#v}"
+          flutter build apk --release --build-name "$VERSION" --build-number "$ANDROID_VERSION_CODE"
+          APK_NAME="Daleel-AlMawaqi-v${VERSION}.apk"
+          mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/$APK_NAME"
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          tag = os.environ["TAG_NAME"]
+          apk = Path(f"build/app/outputs/flutter-apk/Daleel-AlMawaqi-{tag}.apk")
+          if not apk.is_file():
+              raise SystemExit("Release APK was not produced")
+
+          notes = json.loads(os.environ["UPDATE_NOTES_JSON"])
+          if not isinstance(notes, list) or not all(isinstance(item, str) for item in notes):
+              raise SystemExit("UPDATE_NOTES_JSON must be a JSON string array")
+
+          manifest = {
+              "version": tag.removeprefix("v"),
+              "versionCode": int(os.environ["ANDROID_VERSION_CODE"]),
+              "minimumSupportedVersion": os.environ["MINIMUM_SUPPORTED_VERSION"],
+              "forceUpdate": os.environ.get("FORCE_UPDATE", "").lower() == "true",
+              "title": os.environ["UPDATE_TITLE"],
+              "description": os.environ["UPDATE_DESCRIPTION"],
+              "releaseNotes": notes,
+              "apkUrl": f"https://github.com/{os.environ['REPOSITORY']}/releases/download/{tag}/{apk.name}",
+              "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
+          }
+          Path("update.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            build/app/outputs/flutter-apk/Daleel-AlMawaqi-${{ env.TAG_NAME }}.apk
+            update.json

@@ -55,8 +55,10 @@ void main() {
         version: '1.1.0',
         title: 'v1.1.0',
         releaseNotes: 'تحسينات عامة',
-        htmlUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.1.0',
-        downloadUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.1.0/app-release.apk',
+        htmlUrl:
+            'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.1.0',
+        downloadUrl:
+            'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.1.0/app-release.apk',
         assetName: 'app-release.apk',
         fileSizeBytes: 88200981, // ~84.1 MB
         currentVersion: '1.0.0',
@@ -103,8 +105,10 @@ void main() {
     final mockReleaseData = {
       'tag_name': 'v1.2.0',
       'name': 'Sudatel Workshop Manager v1.2.0',
-      'body': 'سجل التغييرات:\n- إصلاحات عامة\nsha256: 54ea9d1b85e36c62e31fe52af7d52f3e1f4202f02790fd722840c96d31baa623',
-      'html_url': 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
+      'body':
+          'سجل التغييرات:\n- إصلاحات عامة\nsha256: 54ea9d1b85e36c62e31fe52af7d52f3e1f4202f02790fd722840c96d31baa623',
+      'html_url':
+          'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
       'published_at': '2026-11-28T10:00:00Z',
       'assets': [
         {
@@ -112,14 +116,16 @@ void main() {
           'size': 25000000,
           'browser_download_url': 'https://github.com/downloads/setup.exe',
           'url': 'https://api.github.com/assets/101',
-          'digest': 'sha256:54ea9d1b85e36c62e31fe52af7d52f3e1f4202f02790fd722840c96d31baa623',
+          'digest':
+              'sha256:54ea9d1b85e36c62e31fe52af7d52f3e1f4202f02790fd722840c96d31baa623',
         },
         {
           'name': 'app-release.apk',
           'size': 79000000,
           'browser_download_url': 'https://github.com/downloads/app.apk',
           'url': 'https://api.github.com/assets/102',
-          'digest': 'sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
+          'digest':
+              'sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
         },
       ],
     };
@@ -137,7 +143,10 @@ void main() {
       expect(updateInfo.assetName, 'Sudatel_Setup_v1.2.0.exe');
       expect(updateInfo.isWindowsAsset, isTrue);
       expect(updateInfo.isAndroidAsset, isFalse);
-      expect(updateInfo.expectedSha256, '54ea9d1b85e36c62e31fe52af7d52f3e1f4202f02790fd722840c96d31baa623');
+      expect(
+        updateInfo.expectedSha256,
+        '54ea9d1b85e36c62e31fe52af7d52f3e1f4202f02790fd722840c96d31baa623',
+      );
     });
 
     test('Selects APK when running on Android', () {
@@ -161,16 +170,13 @@ void main() {
         'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases',
       );
 
-      final infoWithoutHtmlUrl = UpdateService.parseReleaseData(
-        {
-          'tag_name': 'v1.3.0',
-          'name': 'دليل المواقع v1.3.0',
-          'body': '',
-          'html_url': '',
-          'assets': [],
-        },
-        currentVersion: '1.2.0',
-      );
+      final infoWithoutHtmlUrl = UpdateService.parseReleaseData({
+        'tag_name': 'v1.3.0',
+        'name': 'دليل المواقع v1.3.0',
+        'body': '',
+        'html_url': '',
+        'assets': [],
+      }, currentVersion: '1.2.0');
 
       expect(
         infoWithoutHtmlUrl.htmlUrl,
@@ -185,16 +191,14 @@ void main() {
         'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases',
       );
 
-      final v120Info = UpdateService.parseReleaseData(
-        {
-          'tag_name': 'v1.2.0',
-          'name': 'دليل المواقع v1.2.0',
-          'body': '',
-          'html_url': 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
-          'assets': [],
-        },
-        currentVersion: '1.1.0',
-      );
+      final v120Info = UpdateService.parseReleaseData({
+        'tag_name': 'v1.2.0',
+        'name': 'دليل المواقع v1.2.0',
+        'body': '',
+        'html_url':
+            'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
+        'assets': [],
+      }, currentVersion: '1.1.0');
       expect(
         v120Info.releaseTagUrl,
         'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
@@ -202,46 +206,203 @@ void main() {
     });
   });
 
-  group('fetchLatestRelease', () {
-    test('reports unavailable when repositories have no published releases', () async {
-      final client = MockClient((request) async {
-        if (request.url.path.endsWith('/releases/latest')) {
-          return http.Response('', 404);
-        }
-        return http.Response('[]', 200);
-      });
+  group('release update manifest validation', () {
+    final sha = List.filled(64, 'a').join();
 
-      await expectLater(
-        UpdateService.fetchLatestRelease(client: client),
-        throwsA(isA<NoPublishedReleaseException>()),
+    Map<String, dynamic> releaseFor(String version) => {
+      'tag_name': 'v$version',
+      'name': 'Release $version',
+      'published_at': '2026-12-01T10:00:00Z',
+      'assets': [
+        {
+          'name': 'app-release.apk',
+          'size': 1000,
+          'browser_download_url':
+              'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v$version/app-release.apk',
+          'digest': 'sha256:$sha',
+        },
+      ],
+    };
+
+    test('valid manifest compares version and versionCode and exposes notes', () {
+      final info = UpdateService.parseReleaseData(
+        releaseFor('1.3.0'),
+        manifestData: {
+          'version': '1.3.0',
+          'versionCode': 13,
+          'minimumSupportedVersion': '1.2.0',
+          'forceUpdate': false,
+          'title': 'تحديث جديد',
+          'description': 'تحسينات عامة',
+          'releaseNotes': ['تحسين السرعة', 'إصلاح الأخطاء'],
+          'apkUrl':
+              'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.3.0/app-release.apk',
+          'sha256': sha,
+        },
+        currentVersion: '1.2.0',
+        currentVersionCode: 12,
+        isAndroidOverride: true,
+        isWindowsOverride: false,
       );
-      client.close();
+
+      expect(info.hasUpdate, isTrue);
+      expect(info.isMandatory, isFalse);
+      expect(info.versionCode, 13);
+      expect(info.releaseNotesList, ['تحسين السرعة', 'إصلاح الأخطاء']);
+      expect(info.expectedSha256, sha);
+      expect(info.hasManifest, isTrue);
     });
 
-    test('returns an up-to-date release when its version matches the app', () async {
-      final client = MockClient(
-        (request) async => http.Response(
-          jsonEncode({
-            'tag_name': 'v1.0.0',
-            'name': 'Release 1.0.0',
-            'assets': [
-              {
-                'name': 'setup.exe',
-                'size': 100,
-                'browser_download_url': 'https://example.com/setup.exe',
-              },
-            ],
-          }),
-          200,
+    test(
+      'forceUpdate and minimumSupportedVersion make the update mandatory',
+      () {
+        final info = UpdateService.parseReleaseData(
+          releaseFor('1.3.0'),
+          manifestData: {
+            'version': '1.3.0',
+            'versionCode': 13,
+            'minimumSupportedVersion': '1.2.1',
+            'forceUpdate': true,
+            'releaseNotes': <String>[],
+            'sha256': sha,
+          },
+          currentVersion: '1.2.0',
+          currentVersionCode: 12,
+          isAndroidOverride: true,
+          isWindowsOverride: false,
+        );
+
+        expect(info.hasUpdate, isTrue);
+        expect(info.isMandatory, isTrue);
+      },
+    );
+
+    test('rejects a manifest whose release version or digest is invalid', () {
+      expect(
+        () => UpdateService.parseReleaseData(
+          releaseFor('1.3.0'),
+          manifestData: {
+            'version': '1.4.0',
+            'versionCode': 13,
+            'minimumSupportedVersion': '1.2.0',
+            'sha256': sha,
+          },
+          currentVersion: '1.2.0',
+          currentVersionCode: 12,
+          isAndroidOverride: true,
+          isWindowsOverride: false,
         ),
+        throwsA(isA<FormatException>()),
       );
-
-      final info = await UpdateService.fetchLatestRelease(client: client);
-      client.close();
-
-      expect(info.hasUpdate, isFalse);
-      expect(info.currentVersion, '1.0.0');
+      expect(
+        () => UpdateService.parseReleaseData(
+          releaseFor('1.3.0'),
+          manifestData: {
+            'version': '1.3.0',
+            'versionCode': 13,
+            'minimumSupportedVersion': '1.2.0',
+            'sha256': 'not-a-digest',
+          },
+          currentVersion: '1.2.0',
+          currentVersionCode: 12,
+          isAndroidOverride: true,
+          isWindowsOverride: false,
+        ),
+        throwsA(isA<FormatException>()),
+      );
     });
+
+    test(
+      'requires a higher versionCode even when the version name is newer',
+      () {
+        final info = UpdateService.parseReleaseData(
+          releaseFor('1.3.0'),
+          manifestData: {
+            'version': '1.3.0',
+            'versionCode': 12,
+            'minimumSupportedVersion': '1.2.0',
+            'sha256': sha,
+          },
+          currentVersion: '1.2.0',
+          currentVersionCode: 12,
+          isAndroidOverride: true,
+          isWindowsOverride: false,
+        );
+
+        expect(info.hasUpdate, isFalse);
+      },
+    );
+  });
+
+  group('fetchLatestRelease', () {
+    test(
+      'falls back to the newest stable release and skips pre-releases',
+      () async {
+        final client = MockClient((request) async {
+          if (request.url.path.endsWith('/releases/latest')) {
+            return http.Response('', 404);
+          }
+          return http.Response(
+            jsonEncode([
+              {'tag_name': 'v2.0.0-rc.1', 'prerelease': true},
+              {'tag_name': 'v1.5.0', 'draft': false, 'prerelease': false},
+            ]),
+            200,
+          );
+        });
+
+        final info = await UpdateService.fetchLatestRelease(client: client);
+        client.close();
+
+        expect(info.version, '1.5.0');
+      },
+    );
+
+    test(
+      'reports unavailable when repositories have no published releases',
+      () async {
+        final client = MockClient((request) async {
+          if (request.url.path.endsWith('/releases/latest')) {
+            return http.Response('', 404);
+          }
+          return http.Response('[]', 200);
+        });
+
+        await expectLater(
+          UpdateService.fetchLatestRelease(client: client),
+          throwsA(isA<NoPublishedReleaseException>()),
+        );
+        client.close();
+      },
+    );
+
+    test(
+      'returns an up-to-date release when its version matches the app',
+      () async {
+        final client = MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'tag_name': 'v1.0.0',
+              'name': 'Release 1.0.0',
+              'assets': [
+                {
+                  'name': 'setup.exe',
+                  'size': 100,
+                  'browser_download_url': 'https://example.com/setup.exe',
+                },
+              ],
+            }),
+            200,
+          ),
+        );
+
+        final info = await UpdateService.fetchLatestRelease(client: client);
+        client.close();
+
+        expect(info.hasUpdate, isFalse);
+        expect(info.currentVersion, '1.0.0');
+      },
+    );
 
     test('marks a newer release available for download', () async {
       final client = MockClient(
@@ -302,7 +463,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text('التحديث غير متوفر حالياً؛ لم يُنشر إصدار في مستودع GitHub.'),
+        find.text('التحديث غير متوفر حالياً.'),
         findsOneWidget,
       );
       client.close();
@@ -343,23 +504,24 @@ void main() {
       );
       await tester.pump();
 
-      expect(
-        find.text('التطبيق محدث إلى آخر إصدار (v1.0.0).'),
-        findsOneWidget,
-      );
+      expect(find.text('التطبيق محدث إلى آخر إصدار (v1.0.0).'), findsOneWidget);
       client.close();
     });
   });
 
   group('UpdateDialog Widget Tests', () {
-    testWidgets('UpdateDialog displays all required elements in Arabic RTL', (WidgetTester tester) async {
+    testWidgets('UpdateDialog displays all required elements in Arabic RTL', (
+      WidgetTester tester,
+    ) async {
       final updateInfo = AppUpdateInfo(
         tagName: 'v1.2.0',
         version: '1.2.0',
         title: 'تحديث دليل المواقع v1.2.0',
         releaseNotes: '• إضافة ميزات متطورة\n• إصلاح مشكلات المزامنة',
-        htmlUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
-        downloadUrl: 'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.2.0/app-release.apk',
+        htmlUrl:
+            'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/tag/v1.2.0',
+        downloadUrl:
+            'https://github.com/IbrIx-ibra7im/flutter_application_sudatel/releases/download/v1.2.0/app-release.apk',
         assetName: 'app-release.apk',
         fileSizeBytes: 88200981,
         currentVersion: '1.0.0',
@@ -368,9 +530,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: UpdateDialog(updateInfo: updateInfo),
-          ),
+          home: Scaffold(body: UpdateDialog(updateInfo: updateInfo)),
         ),
       );
 

@@ -6,8 +6,13 @@ import '../services/update_service.dart';
 /// نافذة منبثقة تفاعلية واحترافية لنظام التحديث التلقائي والتنزيل المباشر
 class UpdateDialog extends StatefulWidget {
   final AppUpdateInfo updateInfo;
+  final Future<void> Function()? onRemindLater;
 
-  const UpdateDialog({super.key, required this.updateInfo});
+  const UpdateDialog({
+    super.key,
+    required this.updateInfo,
+    this.onRemindLater,
+  });
 
   @override
   State<UpdateDialog> createState() => _UpdateDialogState();
@@ -79,7 +84,7 @@ class _UpdateDialogState extends State<UpdateDialog>
 
     if (confirm == true) {
       await _downloader.cancelDownload();
-      if (mounted) {
+      if (mounted && !widget.updateInfo.isMandatory) {
         Navigator.of(context).pop();
       }
     }
@@ -87,6 +92,11 @@ class _UpdateDialogState extends State<UpdateDialog>
 
   void _installUpdate() {
     _downloader.installUpdate(context);
+  }
+
+  Future<void> _dismissUpdate() async {
+    await widget.onRemindLater?.call();
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -99,13 +109,14 @@ class _UpdateDialogState extends State<UpdateDialog>
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
+        if (widget.updateInfo.isMandatory) return;
         final currentStatus = _downloader.progressNotifier.value.status;
         if (currentStatus == UpdateStatus.downloading ||
             currentStatus == UpdateStatus.verifying ||
             currentStatus == UpdateStatus.installing) {
           _cancelDownload();
         } else {
-          Navigator.of(context).pop();
+          _dismissUpdate();
         }
       },
       child: Directionality(
@@ -277,9 +288,23 @@ class _UpdateDialogState extends State<UpdateDialog>
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
+        if (widget.updateInfo.isMandatory) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'هذا التحديث إلزامي للاستمرار في استخدام التطبيق.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Color(0xFFDC2626),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
         const SizedBox(height: 6),
         Text(
-          'يمكنك التحديث الآن للحصول على أحدث التحسينات والإصلاحات.',
+          widget.updateInfo.isMandatory
+              ? 'هذا التحديث مطلوب للاستمرار في استخدام التطبيق.'
+              : 'يمكنك التحديث الآن للحصول على أحدث التحسينات والإصلاحات.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
@@ -549,17 +574,18 @@ class _UpdateDialogState extends State<UpdateDialog>
         const SizedBox(height: 6),
 
         // زر الإلغاء / لاحقاً
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            'تذكيري لاحقاً',
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? Colors.white54 : Colors.grey.shade600,
-              fontWeight: FontWeight.w600,
+        if (!widget.updateInfo.isMandatory)
+          TextButton(
+            onPressed: _dismissUpdate,
+            child: Text(
+              'تذكيري لاحقاً',
+              style: TextStyle(
+                fontSize: 13,
+                color: isDark ? Colors.white54 : Colors.grey.shade600,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -593,6 +619,41 @@ class _UpdateDialogState extends State<UpdateDialog>
           ),
         ),
         const SizedBox(height: 24),
+
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          decoration: BoxDecoration(
+            color: isDark
+                ? const Color(0xFF334155)
+                : const Color(0xFFE5E7EB),
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.downloading_rounded,
+                size: 19,
+                color: Color(0xFF64748B),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'جارٍ التحميل... ${progress.percentage.toStringAsFixed(0)}%',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isDark
+                        ? const Color(0xFFF8FAFC)
+                        : const Color(0xFF475569),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
 
         // بطاقة شريط التقدم والنسبة المئوية
         Container(
@@ -643,7 +704,9 @@ class _UpdateDialogState extends State<UpdateDialog>
                     backgroundColor: isDark
                         ? const Color(0xFF334155)
                         : const Color(0xFFE2E8F0),
-                    valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      Color(0xFF45B38A),
+                    ),
                   ),
                 ),
               ),
@@ -851,16 +914,17 @@ class _UpdateDialogState extends State<UpdateDialog>
 
         const SizedBox(height: 8),
 
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            'تثبيت لاحقاً',
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? Colors.white54 : Colors.grey.shade600,
+        if (!widget.updateInfo.isMandatory)
+          TextButton(
+            onPressed: _dismissUpdate,
+            child: Text(
+              'تثبيت لاحقاً',
+              style: TextStyle(
+                fontSize: 13,
+                color: isDark ? Colors.white54 : Colors.grey.shade600,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -1031,20 +1095,23 @@ class _UpdateDialogState extends State<UpdateDialog>
               ),
             ),
             const SizedBox(width: 10),
-            Expanded(
-              child: SizedBox(
-                height: 44,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+            if (!widget.updateInfo.isMandatory) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
+                    child: const Text('إلغاء'),
                   ),
-                  child: const Text('إلغاء'),
                 ),
               ),
-            ),
+            ],
           ],
         ),
         const SizedBox(height: 10),

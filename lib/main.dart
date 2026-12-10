@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'screens/splash_screen.dart';
+import 'services/app_notification_service.dart';
 import 'services/supabase_sync_service.dart';
 import 'services/theme_service.dart';
 import 'services/technician_guide_service.dart';
@@ -16,6 +17,7 @@ void main() async {
   await Hive.openBox('archive_bag_box');
   // تهيئة الثيمات وألوان المظهر وقاعدة البيانات المحلية
   await ThemeService.initialize();
+  await AppNotificationService.initialize();
   // تهيئة خدمة تحديثات التطبيق التلقائية من GitHub
   await UpdateService.initialize();
   // تهيئة أدلة الفني والملفات المحلية
@@ -45,6 +47,7 @@ class MyApp extends StatelessWidget {
               supportedLocales: const [
                 Locale('ar', 'AE'),
                 Locale('ar'),
+                Locale('en'),
               ],
               localizationsDelegates: const [
                 GlobalMaterialLocalizations.delegate,

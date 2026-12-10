@@ -69,6 +69,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _openAnnouncements() async {
+    if (!ThemeService.notificationsEnabledNotifier.value) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الإشعارات متوقفة من الإعدادات.')),
+      );
+      return;
+    }
+    await AnnouncementService.checkAnnouncement(context, forceShow: true);
+  }
+
   Future<void> _checkBackgroundMaintenanceNotifications() async {
     if (!ThemeService.notificationsEnabledNotifier.value || !mounted) return;
     try {
@@ -379,6 +389,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           foregroundColor: Theme.of(context).colorScheme.onPrimary,
           actions: [
+            IconButton(
+              icon: const Icon(Icons.notifications_none_rounded),
+              tooltip: 'الإشعارات',
+              onPressed: _openAnnouncements,
+            ),
             IconButton(
               icon: const Icon(Icons.admin_panel_settings_rounded),
               tooltip: 'لوحة التحكم',

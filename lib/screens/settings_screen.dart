@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/theme_service.dart';
 import '../services/update_service.dart';
+import 'update_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -495,12 +496,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'تحديثات دليل المواقع',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: context.textPrimaryColor,
+                      InkWell(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const UpdateScreen(),
+                          ),
+                        ),
+                        child: Text(
+                          'تحديثات دليل المواقع',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: context.textPrimaryColor,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -623,8 +631,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : const Icon(Icons.sync_rounded, size: 20),
                 label: Text(
                   _isCheckingUpdate
-                      ? 'جاري التحقق من GitHub...'
-                      : 'فحص تحديثات GitHub',
+                      ? 'جاري التحقق من التحديثات...'
+                      : 'فحص التحديثات',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
