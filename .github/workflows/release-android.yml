@@ -9,7 +9,7 @@ on:
       release_tag:
         description: Existing GitHub release tag to add the Android APK to
         required: true
-        default: v1.3.3
+        default: v1.3.4
         type: string
 
 permissions:
@@ -19,12 +19,12 @@ jobs:
   build-and-release:
     runs-on: ubuntu-latest
     env:
-      ANDROID_VERSION_CODE: ${{ vars.ANDROID_VERSION_CODE }}
-      MINIMUM_SUPPORTED_VERSION: ${{ vars.MINIMUM_SUPPORTED_VERSION }}
-      UPDATE_TITLE: ${{ vars.UPDATE_TITLE }}
-      UPDATE_DESCRIPTION: ${{ vars.UPDATE_DESCRIPTION }}
-      UPDATE_NOTES_JSON: ${{ vars.UPDATE_NOTES_JSON }}
-      FORCE_UPDATE: ${{ vars.FORCE_UPDATE }}
+      ANDROID_VERSION_CODE: ${{ vars.ANDROID_VERSION_CODE || '7' }}
+      MINIMUM_SUPPORTED_VERSION: ${{ vars.MINIMUM_SUPPORTED_VERSION || '1.3.3' }}
+      UPDATE_TITLE: ${{ vars.UPDATE_TITLE || 'تحسينات الإشعارات' }}
+      UPDATE_DESCRIPTION: ${{ vars.UPDATE_DESCRIPTION || 'تحسين عرض الإشعارات ودعم Supabase كمصدر أساسي.' }}
+      UPDATE_NOTES_JSON: ${{ vars.UPDATE_NOTES_JSON || '["عرض الإشعارات المنشورة داخل التطبيق","دعم Supabase كمصدر أساسي للإشعارات","تحسين التوافق مع صيغ الإشعارات السابقة"]' }}
+      FORCE_UPDATE: ${{ vars.FORCE_UPDATE || 'false' }}
       TAG_NAME: ${{ inputs.release_tag || github.ref_name }}
     steps:
       - name: Check out source
@@ -86,12 +86,6 @@ jobs:
       - name: Build signed APK and update manifest
         shell: bash
         env:
-          UPDATE_NOTES_JSON: ${{ vars.UPDATE_NOTES_JSON }}
-          UPDATE_TITLE: ${{ vars.UPDATE_TITLE }}
-          UPDATE_DESCRIPTION: ${{ vars.UPDATE_DESCRIPTION }}
-          ANDROID_VERSION_CODE: ${{ vars.ANDROID_VERSION_CODE }}
-          MINIMUM_SUPPORTED_VERSION: ${{ vars.MINIMUM_SUPPORTED_VERSION }}
-          FORCE_UPDATE: ${{ vars.FORCE_UPDATE }}
           TAG_NAME: ${{ inputs.release_tag || github.ref_name }}
           REPOSITORY: ${{ github.repository }}
         run: |
