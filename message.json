@@ -1,8 +1,12 @@
 {
-  "message_id": 0,
-  "show_announcement": false,
+  "message_id": 1,
+  "show_announcement": true,
   "show_dialog": false,
-  "title": "",
-  "body": "",
-  "notifications": []
+  "notifications": [
+    {
+      "id": "announcement-1",
+      "title": "🚀 تحديث جديد",
+      "body": "تمت إضافة مميزات جديدة وتحسين أداء التطبيق. اكتشف المميزات الجديدة واستمتع بتجربة أفضل!"
+    }
+  ]
 }
