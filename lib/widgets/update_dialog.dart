@@ -484,18 +484,62 @@ class _UpdateDialogState extends State<UpdateDialog>
             ),
           ),
           child: SingleChildScrollView(
-            child: Text(
-              widget.updateInfo.releaseNotes.trim().isNotEmpty
-                  ? widget.updateInfo.releaseNotes.trim()
-                  : 'يتضمن هذا التحديث تحسينات أمنية وإصلاحات استقرار وترقية للنظام.',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.5,
-                color: isDark
-                    ? const Color(0xFFCBD5E1)
-                    : const Color(0xFF334155),
-              ),
-            ),
+            child: widget.updateInfo.releaseNotesList.isNotEmpty
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (
+                        var index = 0;
+                        index < widget.updateInfo.releaseNotesList.length;
+                        index++
+                      )
+                        Padding(
+                          padding: EdgeInsets.only(
+                            bottom:
+                                index ==
+                                    widget.updateInfo.releaseNotesList.length -
+                                        1
+                                ? 0
+                                : 10,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.check_circle_outline_rounded,
+                                size: 18,
+                                color: primaryColor,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  widget.updateInfo.releaseNotesList[index],
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    height: 1.45,
+                                    color: isDark
+                                        ? const Color(0xFFCBD5E1)
+                                        : const Color(0xFF334155),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  )
+                : Text(
+                    widget.updateInfo.releaseNotes.trim().isNotEmpty
+                        ? widget.updateInfo.releaseNotes.trim()
+                        : 'يتضمن هذا التحديث تحسينات وإصلاحات جديدة.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.5,
+                      color: isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF334155),
+                    ),
+                  ),
           ),
         ),
 
