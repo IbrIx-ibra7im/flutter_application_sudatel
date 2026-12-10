@@ -6,12 +6,59 @@ import 'app_notification_service.dart';
 import 'supabase_sync_service.dart';
 import 'update_config.dart';
 
+class GithubAnnouncement {
+  final String id;
+  final String title;
+  final String body;
+
+  const GithubAnnouncement({
+    required this.id,
+    required this.title,
+    required this.body,
+  });
+}
+
 class AnnouncementService {
   static const String _notificationHistoryKey =
       'github_notification_history_v1';
 
   /// الرابط المباشر لملف الرسائل والتنبيهات على GitHub
   static final String kMessageJsonUrl = UpdateConfig.announcementsUrl;
+
+  static List<GithubAnnouncement> parseGithubNotifications(
+    Map<String, dynamic> data, {
+    required int messageId,
+  }) {
+    final entries = data['notifications'];
+    if (entries is List) {
+      final notifications = <GithubAnnouncement>[];
+      for (var index = 0; index < entries.length; index++) {
+        final entry = entries[index];
+        if (entry is! Map) continue;
+        final title = (entry['title'] ?? '').toString().trim();
+        final body = (entry['body'] ?? '')
+            .toString()
+            .replaceAll(r'\n', '\n')
+            .trim();
+        if (title.isEmpty || body.isEmpty) continue;
+        notifications.add(
+          GithubAnnouncement(
+            id: (entry['id'] ?? '$messageId-$index').toString(),
+            title: title,
+            body: body,
+          ),
+        );
+      }
+      return notifications;
+    }
+
+    final title = (data['title'] ?? 'تنبيه').toString().trim();
+    final body = (data['body'] ?? '').toString().replaceAll(r'\n', '\n').trim();
+    if (title.isEmpty || body.isEmpty) return const [];
+    return [
+      GithubAnnouncement(id: messageId.toString(), title: title, body: body),
+    ];
+  }
 
   /// جلب بيانات الرسالة أو الإعلان من الرابط المباشر مع دعم احتياطي
   static Future<Map<String, dynamic>?> fetchAnnouncementData() async {
@@ -59,18 +106,17 @@ class AnnouncementService {
         final bool showInAppDialog = data['show_dialog'] ?? true;
         final int messageId =
             int.tryParse(data['message_id']?.toString() ?? '') ?? 1;
-        final String title = (data['title'] ?? 'تنبيه').toString().trim();
-        final String body = (data['body'] ?? '')
-            .toString()
-            .replaceAll('\\n', '\n')
-            .trim();
+        final notifications = parseGithubNotifications(
+          data,
+          messageId: messageId,
+        );
         final String closeText = (data['close_text'] ?? 'إغلاق')
             .toString()
             .trim();
 
-        if (showAnnouncement && messageId != -1) {
+        if (showAnnouncement && messageId != -1 && notifications.isNotEmpty) {
           final prefs = await SharedPreferences.getInstance();
-          await _postGithubNotifications(data, messageId, prefs);
+          await _postGithubNotifications(notifications, messageId, prefs);
           final int lastClosedId = prefs.getInt('last_closed_message_id') ?? -1;
 
           // إذا لم يسبق للمستخدم رؤية وإغلاق هذا الإعلان أو تم طلب العرض بالقوة
@@ -84,8 +130,7 @@ class AnnouncementService {
                   textDirection: TextDirection.rtl,
                   child: _AnnouncementDialog(
                     messageId: messageId,
-                    title: title,
-                    body: body,
+                    notifications: notifications,
                     closeText: closeText,
                     prefs: prefs,
                   ),
@@ -157,52 +202,19 @@ class AnnouncementService {
   }
 
   static Future<void> _postGithubNotifications(
-    Map<String, dynamic> data,
+    List<GithubAnnouncement> notifications,
     int messageId,
     SharedPreferences prefs,
   ) async {
-    final entries = data['notifications'];
-    final notifications = <Map<String, dynamic>>[];
-    if (entries is List) {
-      for (var index = 0; index < entries.length; index++) {
-        final entry = entries[index];
-        if (entry is! Map) continue;
-        final title = (entry['title'] ?? '').toString().trim();
-        final body = (entry['body'] ?? '')
-            .toString()
-            .replaceAll('\\n', '\n')
-            .trim();
-        if (title.isEmpty || body.isEmpty) continue;
-        notifications.add({
-          'id': (entry['id'] ?? '$messageId-$index').toString(),
-          'title': title,
-          'body': body,
-        });
-      }
-    } else {
-      final title = (data['title'] ?? 'تنبيه').toString().trim();
-      final body = (data['body'] ?? '')
-          .toString()
-          .replaceAll('\\n', '\n')
-          .trim();
-      if (title.isNotEmpty && body.isNotEmpty) {
-        notifications.add({
-          'id': messageId.toString(),
-          'title': title,
-          'body': body,
-        });
-      }
-    }
-
     final history = prefs.getStringList(_notificationHistoryKey) ?? <String>[];
     for (final notification in notifications) {
-      final id = '$messageId:${notification['id']}';
+      final id = '$messageId:${notification.id}';
       if (history.contains(id)) continue;
       try {
         final shown = await AppNotificationService.showGithubAnnouncement(
           notificationId: id,
-          title: notification['title'] as String,
-          body: notification['body'] as String,
+          title: notification.title,
+          body: notification.body,
         );
         if (shown) history.add(id);
       } catch (error) {
@@ -218,15 +230,13 @@ class AnnouncementService {
 
 class _AnnouncementDialog extends StatelessWidget {
   final int messageId;
-  final String title;
-  final String body;
+  final List<GithubAnnouncement> notifications;
   final String closeText;
   final SharedPreferences prefs;
 
   const _AnnouncementDialog({
     required this.messageId,
-    required this.title,
-    required this.body,
+    required this.notifications,
     required this.closeText,
     required this.prefs,
   });
@@ -260,8 +270,8 @@ class _AnnouncementDialog extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    title,
+                  const Text(
+                    'الإشعارات',
                     style: const TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.bold,
@@ -282,15 +292,54 @@ class _AnnouncementDialog extends StatelessWidget {
                       ),
                     ),
                     child: SingleChildScrollView(
-                      child: Text(
-                        body,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          height: 1.6,
-                          color: Color(0xFF334155),
-                          fontWeight: FontWeight.w500,
-                        ),
-                        textAlign: TextAlign.center,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (
+                            var index = 0;
+                            index < notifications.length;
+                            index++
+                          )
+                            Padding(
+                              padding: EdgeInsets.only(
+                                bottom: index == notifications.length - 1
+                                    ? 0
+                                    : 10,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      notifications[index].title,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF1E293B),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      notifications[index].body,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        height: 1.5,
+                                        color: Color(0xFF334155),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
