@@ -6,12 +6,12 @@ import 'app_notification_service.dart';
 import 'supabase_sync_service.dart';
 import 'update_config.dart';
 
-class GithubAnnouncement {
+class AnnouncementEntry {
   final String id;
   final String title;
   final String body;
 
-  const GithubAnnouncement({
+  const AnnouncementEntry({
     required this.id,
     required this.title,
     required this.body,
@@ -25,13 +25,13 @@ class AnnouncementService {
   /// الرابط المباشر لملف الرسائل والتنبيهات على GitHub
   static final String kMessageJsonUrl = UpdateConfig.announcementsUrl;
 
-  static List<GithubAnnouncement> parseGithubNotifications(
+  static List<AnnouncementEntry> parseNotifications(
     Map<String, dynamic> data, {
     required int messageId,
   }) {
     final entries = data['notifications'];
     if (entries is List) {
-      final notifications = <GithubAnnouncement>[];
+      final notifications = <AnnouncementEntry>[];
       for (var index = 0; index < entries.length; index++) {
         final entry = entries[index];
         if (entry is! Map) continue;
@@ -42,26 +42,33 @@ class AnnouncementService {
             .trim();
         if (title.isEmpty || body.isEmpty) continue;
         notifications.add(
-          GithubAnnouncement(
+          AnnouncementEntry(
             id: (entry['id'] ?? '$messageId-$index').toString(),
             title: title,
             body: body,
           ),
         );
       }
-      return notifications;
+      if (notifications.isNotEmpty) return notifications;
     }
 
     final title = (data['title'] ?? 'تنبيه').toString().trim();
     final body = (data['body'] ?? '').toString().replaceAll(r'\n', '\n').trim();
     if (title.isEmpty || body.isEmpty) return const [];
     return [
-      GithubAnnouncement(id: messageId.toString(), title: title, body: body),
+      AnnouncementEntry(id: messageId.toString(), title: title, body: body),
     ];
   }
 
-  /// جلب بيانات الرسالة أو الإعلان من الرابط المباشر مع دعم احتياطي
+  /// جلب أحدث إعلان من Supabase، مع GitHub كخيار احتياطي.
   static Future<Map<String, dynamic>?> fetchAnnouncementData() async {
+    try {
+      final announcement = await SupabaseSyncService.fetchLatestAnnouncement();
+      if (announcement != null) return announcement;
+    } catch (error) {
+      debugPrint('تعذر جلب الإشعارات من Supabase: $error');
+    }
+
     try {
       final uri = Uri.parse(kMessageJsonUrl);
       final response = await http
@@ -83,15 +90,9 @@ class AnnouncementService {
         debugPrint("Message URL returned status code: ${response.statusCode}");
       }
     } catch (e) {
-      debugPrint("خطأ في جلب ملف الرسائل من الرابط المباشر: $e");
+      debugPrint('تعذر جلب ملف الرسائل الاحتياطي من GitHub: $e');
     }
-
-    // محاولة احتياطية من Supabase
-    try {
-      return await SupabaseSyncService.fetchLatestAnnouncement();
-    } catch (_) {
-      return null;
-    }
+    return null;
   }
 
   /// دالة للتحقق من وجود إعلان جديد وعرضه للمستخدم
@@ -106,17 +107,14 @@ class AnnouncementService {
         final bool showInAppDialog = data['show_dialog'] ?? true;
         final int messageId =
             int.tryParse(data['message_id']?.toString() ?? '') ?? 1;
-        final notifications = parseGithubNotifications(
-          data,
-          messageId: messageId,
-        );
+        final notifications = parseNotifications(data, messageId: messageId);
         final String closeText = (data['close_text'] ?? 'إغلاق')
             .toString()
             .trim();
 
         if (showAnnouncement && messageId != -1 && notifications.isNotEmpty) {
           final prefs = await SharedPreferences.getInstance();
-          await _postGithubNotifications(notifications, messageId, prefs);
+          await _postLocalNotifications(notifications, messageId, prefs);
           final int lastClosedId = prefs.getInt('last_closed_message_id') ?? -1;
 
           // إذا لم يسبق للمستخدم رؤية وإغلاق هذا الإعلان أو تم طلب العرض بالقوة
@@ -201,8 +199,8 @@ class AnnouncementService {
     );
   }
 
-  static Future<void> _postGithubNotifications(
-    List<GithubAnnouncement> notifications,
+  static Future<void> _postLocalNotifications(
+    List<AnnouncementEntry> notifications,
     int messageId,
     SharedPreferences prefs,
   ) async {
@@ -230,7 +228,7 @@ class AnnouncementService {
 
 class _AnnouncementDialog extends StatelessWidget {
   final int messageId;
-  final List<GithubAnnouncement> notifications;
+  final List<AnnouncementEntry> notifications;
   final String closeText;
   final SharedPreferences prefs;
 

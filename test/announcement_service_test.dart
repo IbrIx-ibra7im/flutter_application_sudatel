@@ -6,7 +6,7 @@ void main() {
     test(
       'parses notification list entries and normalizes escaped newlines',
       () {
-        final notifications = AnnouncementService.parseGithubNotifications({
+        final notifications = AnnouncementService.parseNotifications({
           'notifications': [
             {
               'id': 'release-1',
@@ -24,7 +24,7 @@ void main() {
     );
 
     test('supports the legacy top-level title and body format', () {
-      final notifications = AnnouncementService.parseGithubNotifications({
+      final notifications = AnnouncementService.parseNotifications({
         'title': 'تنبيه',
         'body': 'رسالة عامة',
       }, messageId: 12);
@@ -35,8 +35,20 @@ void main() {
       expect(notifications.single.body, 'رسالة عامة');
     });
 
+    test('falls back to legacy fields when the notification list is empty', () {
+      final notifications = AnnouncementService.parseNotifications({
+        'notifications': <dynamic>[],
+        'title': 'تنبيه قديم',
+        'body': 'محتوى الإعلان',
+      }, messageId: 13);
+
+      expect(notifications, hasLength(1));
+      expect(notifications.single.title, 'تنبيه قديم');
+      expect(notifications.single.body, 'محتوى الإعلان');
+    });
+
     test('ignores entries without both a title and body', () {
-      final notifications = AnnouncementService.parseGithubNotifications({
+      final notifications = AnnouncementService.parseNotifications({
         'notifications': [
           {'title': 'بدون نص'},
           {'body': 'بدون عنوان'},
